@@ -40,6 +40,8 @@ headroom/
     ventana.py       La ventana pegada al escritorio (el widget.py actual)
     api.py           Lo que la página puede pedir a Python
     web/             index.html, estilos y script
+scripts/
+  instalar-tareas.ps1  Crea las dos tareas programadas
 tests/
 ```
 
@@ -72,7 +74,7 @@ Todo va en `%LOCALAPPDATA%\Headroom`, fuera del repo y con rutas absolutas: una 
 - Tamaños en bytes y fechas en UTC. Se convierten al mostrarlos.
 - La versión del esquema se guarda en `PRAGMA user_version`, para poder migrarlo.
 - Modo WAL, porque el widget lee mientras el recolector escribe.
-- Se guardan las carpetas de 50 MB o más, hasta 5 niveles, y siempre las de los grupos configurados. Son unos 60 KB por escaneo, cerca de 22 MB al año, así que al principio no se borra nada.
+- Se guardan las carpetas de 50 MB o más, hasta 5 niveles, y siempre las de los grupos configurados. Son unos 80 KB por escaneo, cerca de 30 MB al año, así que al principio no se borra nada.
 
 Se guardan carpetas, no grupos. Así se puede cambiar la configuración sin perder el historial.
 
@@ -119,9 +121,9 @@ Una carpeta que entra trae su crecimiento, porque el historial guarda también l
 ## Recolector
 
 1. Lanza la tarea con permisos y espera el CSV, con un tiempo límite.
-2. Comprueba que el CSV está completo y es más nuevo que el último escaneo.
-3. Guarda el resumen en una sola transacción.
-4. Borra el CSV.
+2. Comprueba que el CSV está completo. El anterior se borra antes de empezar, así que no se pueden confundir.
+3. Borra el CSV.
+4. Guarda el resumen en una sola transacción.
 
 Si algo falla, no guarda nada, lo escribe en el log y termina con error.
 
@@ -131,6 +133,8 @@ WizTree necesita permisos de administrador para leer el índice del disco; sin e
 
 - Una tarea programada **con** permisos ejecuta solo `WizTree64.exe`, con argumentos fijos y sin horario.
 - Otra tarea **sin** permisos ejecuta el recolector cada día y lanza la primera.
+
+Las crea `scripts/instalar-tareas.ps1`. La tarea escanea siempre `C:`; con otra unidad en la configuración, el recolector da error.
 
 Nuestro código nunca corre como administrador. Está en una carpeta que cualquier programa del usuario puede modificar, y ejecutarlo con permisos sería una puerta abierta.
 
@@ -154,19 +158,17 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 | Un fallo en una parte no detiene el resto | Un solo paquete, sin módulos sueltos en la raíz |
 | Pruebas con carpetas temporales reales | Sin interfaces de una sola implementación |
 
-## Por comprobar
+## Comprobado con WizTree 4.34 (2026-12-30)
 
-Antes de construir el recolector. Si algo falla, cambia el diseño de esa parte:
-
-- [ ] Una tarea sin permisos puede lanzar la que sí los tiene sin que Windows pregunte.
-- [ ] WizTree exporta solo carpetas y con profundidad máxima desde la línea de comandos.
-- [ ] WizTree termina solo, sin dejar una ventana abierta.
-- [ ] Cuánto tarda un escaneo completo.
+- Un proceso sin permisos puede lanzar la tarea que sí los tiene, sin que Windows pregunte.
+- WizTree exporta solo carpetas (`/exportfiles=0`) y con profundidad máxima (`/exportmaxdepth=5`). El CSV pesa 8 MB; con archivos, 1 GB.
+- WizTree termina solo.
+- Un escaneo completo, con 5,8 millones de archivos, tarda unos 20 segundos.
 
 ## Orden de construcción
 
 1. **Hecho (2026-12-30). Base:** estructura, configuración, log, pruebas y espacio libre real.
-2. **Historial:** las comprobaciones de arriba, el recolector y la base de datos.
+2. **Hecho (2026-12-30). Historial:** el recolector y la base de datos.
 3. **Pantalla:** elección de carpetas, crecimiento, tendencia y los estados sin datos. Se elimina `datos.js`.
 4. **Inicio con Windows.**
 

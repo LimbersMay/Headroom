@@ -4,6 +4,9 @@ import ctypes
 import logging
 
 from headroom.config import CARPETA_DATOS, ConfigInvalida, cargar
+from headroom.recolector import recolectar
+from headroom.servicios.escaner import ErrorEscaneo, EscanerWizTree
+from headroom.servicios.historial import Historial
 from headroom.servicios.registro import iniciar_registro
 
 logger = logging.getLogger("headroom")
@@ -14,35 +17,46 @@ def avisar(mensaje):
     ctypes.windll.user32.MessageBoxW(None, mensaje, "Headroom", 0x10)  # MB_ICONERROR
 
 
-def abrir_widget(config):
+def abrir_widget(config, historial):
     # Se importa aquí para que el recolector no tenga que cargar la ventana.
     from headroom.widget import ventana
     from headroom.widget.api import Api
 
-    ventana.abrir(Api(config.unidad), CARPETA_DATOS / "posicion.json")
+    ventana.abrir(Api(config.unidad, historial), CARPETA_DATOS / "posicion.json")
+
+
+def hacer_escaneo(config, historial):
+    recolectar(config, EscanerWizTree(CARPETA_DATOS / "escaneo.csv"), historial)
 
 
 def main(argumentos=None):
     parser = argparse.ArgumentParser(prog="headroom", description="Cuánto espacio queda en el disco y qué lo ocupa")
-    parser.add_argument("modo", nargs="?", default="widget", choices=["widget"])
+    parser.add_argument("modo", nargs="?", default="widget", choices=["widget", "recolectar"])
     modo = parser.parse_args(argumentos).modo
 
     CARPETA_DATOS.mkdir(parents=True, exist_ok=True)
-    ruta_log = CARPETA_DATOS / f"{modo}.log"
+    ruta_log = CARPETA_DATOS / ("widget.log" if modo == "widget" else "recolector.log")
     iniciar_registro(ruta_log)
 
     try:
         config = cargar(CARPETA_DATOS / "config.json")
-        abrir_widget(config)
-    except ConfigInvalida as error:
-        logger.error("Configuración: %s", error)
-        avisar(str(error))
-        return 1
+        historial = Historial(CARPETA_DATOS / "historial.db")
+        if modo == "widget":
+            abrir_widget(config, historial)
+        else:
+            hacer_escaneo(config, historial)
+        return 0
+    except (ConfigInvalida, ErrorEscaneo) as error:
+        logger.error("%s", error)
+        mensaje = str(error)
     except Exception:
-        logger.exception("El %s se cerró por un error", modo)
-        avisar(f"Headroom se cerró por un error. Los detalles están en {ruta_log}")
-        return 1
-    return 0
+        logger.exception("Error inesperado en el modo %s", modo)
+        mensaje = f"Headroom se cerró por un error. Los detalles están en {ruta_log}"
+
+    # El recolector corre solo cada día: una ventana de error interrumpiría sin que nadie la esperara.
+    if modo == "widget":
+        avisar(mensaje)
+    return 1
 
 
 if __name__ == "__main__":

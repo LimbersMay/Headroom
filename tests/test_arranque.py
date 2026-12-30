@@ -3,6 +3,7 @@ import logging
 import pytest
 
 from headroom import __main__ as arranque
+from headroom.servicios.escaner import ErrorEscaneo
 
 
 @pytest.fixture
@@ -11,7 +12,7 @@ def app(tmp_path, monkeypatch):
     avisos, abiertos = [], []
     monkeypatch.setattr(arranque, "CARPETA_DATOS", tmp_path / "Headroom")
     monkeypatch.setattr(arranque, "avisar", avisos.append)
-    monkeypatch.setattr(arranque, "abrir_widget", abiertos.append)
+    monkeypatch.setattr(arranque, "abrir_widget", lambda config, historial: abiertos.append(config))
     yield tmp_path / "Headroom", avisos, abiertos
 
     logger = logging.getLogger("headroom")
@@ -43,7 +44,7 @@ def test_una_configuracion_incorrecta_se_avisa_y_se_anota(app):
 def test_un_error_inesperado_se_avisa_y_se_anota(app, monkeypatch):
     carpeta, avisos, _ = app
 
-    def fallar(_):
+    def fallar(*_):
         raise RuntimeError("sin motor de Edge")
 
     monkeypatch.setattr(arranque, "abrir_widget", fallar)
@@ -51,3 +52,16 @@ def test_un_error_inesperado_se_avisa_y_se_anota(app, monkeypatch):
     assert arranque.main([]) == 1
     assert "widget.log" in avisos[0]
     assert "sin motor de Edge" in (carpeta / "widget.log").read_text(encoding="utf-8")
+
+
+def test_el_recolector_anota_el_error_sin_abrir_ventanas(app, monkeypatch):
+    carpeta, avisos, abiertos = app
+
+    def fallar(*_):
+        raise ErrorEscaneo("la tarea no existe")
+
+    monkeypatch.setattr(arranque, "hacer_escaneo", fallar)
+
+    assert arranque.main(["recolectar"]) == 1
+    assert not avisos and not abiertos
+    assert "la tarea no existe" in (carpeta / "recolector.log").read_text(encoding="utf-8")
