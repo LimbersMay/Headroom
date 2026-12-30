@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Headroom</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#0d1a1c}
+body{font-size:13px;line-height:1.35;user-select:none;cursor:default}
+.w{height:100%;padding:20px;display:flex;flex-direction:column;position:relative}
+.num{font-variant-numeric:tabular-nums}
+.pie{font-size:11px;margin-top:auto;padding-top:12px;display:flex;justify-content:space-between}
+.cerrar{position:absolute;top:6px;right:6px;width:24px;height:24px;border:0;border-radius:6px;background:none;color:#93aeab;font:15px/1 "Segoe UI";opacity:0;transition:opacity .15s}
+body:hover .cerrar{opacity:1}
+.cerrar:hover{background:#ffffff1f;color:#fff}
+.mosaico{background:#0d1a1c;color:#e8f1ef;font-family:Bahnschrift,"Segoe UI",sans-serif}
+.mosaico .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+.mosaico h2{font-size:50px;line-height:.86;font-weight:600;letter-spacing:-.02em}
+.mosaico h2 small{font-size:20px;font-weight:400;margin-left:5px;letter-spacing:0}
+.mosaico .sub{color:#93aeab;margin-top:9px}
+.mosaico .dias{text-align:right;color:#93aeab}
+.mosaico .dias b{display:block;font-size:24px;line-height:1.1;color:#ffb547;font-weight:600}
+.mosaico .mapa{flex:1;display:flex;flex-direction:column;gap:3px;min-height:0}
+.mosaico .fila,.mosaico .col{display:flex;gap:3px;min-width:0;min-height:0}
+.mosaico .col{flex-direction:column}
+.mosaico .t{background:#1f4a4c;border-radius:5px;padding:7px 5px;min-width:0;min-height:0;overflow:hidden;font-size:11.5px;line-height:1.25;transition:filter .2s}
+.mosaico .t:hover{filter:brightness(1.25)}
+.mosaico .t b{display:block;font-weight:600}
+.mosaico .t.otros{background:#172f32;color:#a9c2bf}
+.mosaico .t.crece{background:#ffb547;color:#231600}
+.mosaico .t.libre{background:none;box-shadow:inset 0 0 0 1.5px #e8f1ef;padding:5px 6px}
+.mosaico .pie{color:#93aeab}
+</style>
+</head>
+<body oncontextmenu="return false">
+<script src="datos.js"></script>
+<script>
+const {total, libre, carpetas} = DATOS;
+const n = (x, d = 1) => x.toLocaleString("es-MX", {minimumFractionDigits: d, maximumFractionDigits: d}).replace(".", ",");
+const usado = total - libre, max = Math.max(...carpetas.map(c => c.gb));
+const otros = {nombre: "Otros", gb: usado - carpetas.reduce((s, c) => s + c.gb, 0)};
+const semana = carpetas.reduce((s, c) => s + c.cambio, 0);
+const dias = semana > 0 ? Math.round(libre / (semana / 7)) : null;
+const top1 = carpetas.reduce((a, b) => b.cambio > a.cambio ? b : a);
+const cambio = c => c.cambio ? (c.cambio > 0 ? "+" : "−") + n(Math.abs(c.cambio)) : "0";
+const crece = c => c === top1 ? "crece" : "";
+const tip = c => `title="${c.nombre}: ${n(c.gb)} GB${c.cambio === undefined ? "" : ` · ${cambio(c)} GB en 7 días`}"`;
+const pie = `<div class="pie"><span>Datos de prueba</span><span>Cambios en 7 días</span></div>`;
+
+function mosaico() {
+  const [a, b, c, d, e] = carpetas, L = {nombre: "Libre", gb: libre};
+  const t = (x, k = "") => `<div class="t ${k || crece(x)}" style="flex:${x.gb} 1 0" ${tip(x)}><b>${x.nombre}</b><span class="num">${n(x.gb)}</span>${x === top1 ? `<b>${cambio(x)}</b>` : ""}</div>`;
+  return `<div class="w mosaico"><div class="top"><div><h2 class="num">${n(libre)}<small>GB</small></h2><div class="sub">libres de ${total} en C:</div></div>
+    <div class="dias"><b>${dias} días</b>para llenarse</div></div>
+    <div class="mapa"><div class="fila" style="flex:${a.gb + b.gb + c.gb} 1 0">${t(a)}${t(b)}${t(c)}</div>
+    <div class="fila" style="flex:${otros.gb + d.gb + e.gb + libre} 1 0">${t(otros, "otros")}${t(d)}<div class="col" style="flex:${e.gb + libre} 1 0">${t(L, "libre")}${t(e)}</div></div></div>${pie}</div>`;
+}
+document.body.insertAdjacentHTML("beforeend", mosaico());
+document.querySelector(".w").insertAdjacentHTML("beforeend", '<button class="cerrar" title="Cerrar el widget" aria-label="Cerrar el widget">×</button>');
+const x = document.querySelector(".cerrar");
+x.addEventListener("mousedown", e => e.stopPropagation());
+x.addEventListener("click", () => window.pywebview?.api.cerrar());
+</script>
+</body>
+</html>

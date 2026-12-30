@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Headroom · widget de disco (ronda 2)</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:13px/1.35 "Segoe UI Variable Text","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+body.galeria{min-height:100vh;background:#223 url(fondo.jpg) center/cover fixed;display:flex;flex-wrap:wrap;gap:44px;align-items:center;justify-content:center;padding:40px}
+body.solo{overflow:hidden;background:transparent}
+figure{display:grid;gap:14px;justify-items:center}
+figcaption{color:#fff;background:#0009;padding:5px 14px;border-radius:99px;font-weight:600}
+.solo figcaption{display:none}
+.w{width:360px;height:430px;padding:20px;border-radius:18px;display:flex;flex-direction:column;position:relative}
+.galeria .w{box-shadow:0 18px 50px #0006,0 2px 6px #0004}
+.solo .w{border-radius:0}
+.num{font-variant-numeric:tabular-nums}
+.pie{font-size:11px;margin-top:auto;padding-top:12px;display:flex;justify-content:space-between}
+
+/* A. Cristal */
+.cristal{color:#fff;background:linear-gradient(160deg,#1b2433b8,#10151fd1);backdrop-filter:blur(34px) saturate(1.5);border:1px solid #ffffff2b}
+.cristal .top{display:flex;gap:18px;align-items:center}
+.cristal svg{width:104px;height:104px;flex:none;transform:rotate(-90deg)}
+.cristal circle{fill:none;stroke-width:9}
+.cristal .pista{stroke:#ffffff24}
+.cristal .arco{stroke:#ff7a66;stroke-linecap:round}
+.cristal .aro{position:relative}
+.cristal .aro b{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1;font:600 21px/1.1 "Segoe UI Variable Display","Segoe UI"}
+.cristal .aro small{font-size:11px;font-weight:400;color:#ffffffb8}
+.cristal h2{font:600 32px/1.05 "Segoe UI Variable Display","Segoe UI";letter-spacing:-.02em}
+.cristal .sub,.cristal .pie{color:#ffffffb8}
+.cristal .aviso{margin-top:7px;font-weight:600;color:#ffb3a6}
+.cristal ul{list-style:none;padding:0;margin-top:20px;display:grid;gap:5px}
+.cristal li{position:relative;display:grid;grid-template-columns:1fr auto 52px;padding:11px 12px;border-radius:9px;overflow:hidden;background:#ffffff0d}
+.cristal li::before{content:"";position:absolute;inset:0;width:var(--p);background:#ffffff1f;transition:background .2s}
+.cristal li:hover::before{background:#ffffff38}
+.cristal li>*{position:relative}
+.cristal li span:last-child{text-align:right;color:#ffffffb8}
+.cristal li.crece span:last-child{color:#ffb3a6;font-weight:600}
+
+/* B. Mosaico */
+.mosaico{background:#0d1a1c;color:#e8f1ef;font-family:Bahnschrift,"Segoe UI",sans-serif}
+.mosaico .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+.mosaico h2{font-size:50px;line-height:.86;font-weight:600;letter-spacing:-.02em}
+.mosaico h2 small{font-size:20px;font-weight:400;margin-left:5px;letter-spacing:0}
+.mosaico .sub{color:#93aeab;margin-top:9px}
+.mosaico .dias{text-align:right;color:#93aeab}
+.mosaico .dias b{display:block;font-size:24px;line-height:1.1;color:#ffb547;font-weight:600}
+.mosaico .mapa{flex:1;display:flex;flex-direction:column;gap:3px;min-height:0}
+.mosaico .fila,.mosaico .col{display:flex;gap:3px;min-width:0;min-height:0}
+.mosaico .col{flex-direction:column}
+.mosaico .t{background:#1f4a4c;border-radius:5px;padding:7px 5px;min-width:0;min-height:0;overflow:hidden;font-size:11.5px;line-height:1.25;transition:filter .2s}
+.mosaico .t:hover{filter:brightness(1.25)}
+.mosaico .t b{display:block;font-weight:600}
+.mosaico .t.otros{background:#172f32;color:#a9c2bf}
+.mosaico .t.crece{background:#ffb547;color:#231600}
+.mosaico .t.libre{background:none;box-shadow:inset 0 0 0 1.5px #e8f1ef;padding:5px 6px}
+.mosaico .pie{color:#93aeab}
+
+/* C. Tanque */
+.tanque{background:#f3f6fb;color:#14233b}
+.tanque .cuerpo{display:flex;gap:20px;flex:1;min-height:0}
+.tanque .tubo{width:84px;border-radius:16px;background:#dfe7f3;padding:5px;display:flex;flex-direction:column;gap:2px;flex:none}
+.tanque .tubo i{display:block;min-height:0;background:var(--c);border-radius:3px;transition:opacity .2s}
+.tanque .tubo i:first-child{background:none}
+.tanque .tubo i:last-child{border-radius:3px 3px 11px 11px}
+.tanque .der{flex:1;display:flex;flex-direction:column;min-width:0}
+.tanque h2{font:700 38px/1 "Segoe UI Variable Display","Segoe UI";letter-spacing:-.035em}
+.tanque .sub{color:#51627d;margin-top:4px}
+.tanque .aviso{margin-top:12px;padding:8px 11px;border-radius:9px;background:#ffe3da;color:#8c2a10;font-weight:600}
+.tanque ul{list-style:none;padding:0;margin-top:auto}
+.tanque li{display:grid;grid-template-columns:18px 1fr auto;align-items:center;padding:5px 0}
+.tanque li::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--c)}
+.tanque li span:last-child{color:#51627d}
+.tanque li.crece{font-weight:600}.tanque li.crece span:last-child{color:#b03a18}
+.tanque .pie{color:#51627d}
+</style>
+</head>
+<body>
+<script src="datos.js"></script>
+<script>
+const {total, libre, carpetas} = DATOS;
+const n = (x, d = 1) => x.toLocaleString("es-MX", {minimumFractionDigits: d, maximumFractionDigits: d}).replace(".", ",");
+const usado = total - libre, max = Math.max(...carpetas.map(c => c.gb));
+const otros = {nombre: "Otros", gb: usado - carpetas.reduce((s, c) => s + c.gb, 0)};
+const semana = carpetas.reduce((s, c) => s + c.cambio, 0);
+const dias = semana > 0 ? Math.round(libre / (semana / 7)) : null;
+const top1 = carpetas.reduce((a, b) => b.cambio > a.cambio ? b : a);
+const cambio = c => c.cambio ? (c.cambio > 0 ? "+" : "−") + n(Math.abs(c.cambio)) : "0";
+const crece = c => c === top1 ? "crece" : "";
+const tip = c => `title="${c.nombre}: ${n(c.gb)} GB${c.cambio === undefined ? "" : ` · ${cambio(c)} GB en 7 días`}"`;
+const pie = `<div class="pie"><span>Datos de prueba</span><span>Cambios en 7 días</span></div>`;
+
+function cristal() {
+  const r = 46, L = 2 * Math.PI * r, p = usado / total;
+  return `<div class="w cristal"><div class="top">
+    <div class="aro"><svg viewBox="0 0 104 104"><circle class="pista" cx="52" cy="52" r="${r}"/><circle class="arco" cx="52" cy="52" r="${r}" stroke-dasharray="${L * p - 9} ${L}" stroke-dashoffset="-4.5"/></svg><b>${Math.round(p * 100)}%<small>usado</small></b></div>
+    <div><h2 class="num">${n(libre)} GB</h2><div class="sub">libres de ${total} GB en C:</div><div class="aviso">Se llena en ${dias} días</div></div></div>
+    <ul class="num">${carpetas.map(c => `<li class="${crece(c)}" style="--p:${c.gb / max * 100}%" ${tip(c)}><span>${c.nombre}</span><span>${n(c.gb)} GB</span><span>${cambio(c)}</span></li>`).join("")}</ul>${pie}</div>`;
+}
+function mosaico() {
+  const [a, b, c, d, e] = carpetas, L = {nombre: "Libre", gb: libre};
+  const t = (x, k = "") => `<div class="t ${k || crece(x)}" style="flex:${x.gb} 1 0" ${tip(x)}><b>${x.nombre}</b><span class="num">${n(x.gb)}</span>${x === top1 ? `<b>${cambio(x)}</b>` : ""}</div>`;
+  return `<div class="w mosaico"><div class="top"><div><h2 class="num">${n(libre)}<small>GB</small></h2><div class="sub">libres de ${total} en C:</div></div>
+    <div class="dias"><b>${dias} días</b>para llenarse</div></div>
+    <div class="mapa"><div class="fila" style="flex:${a.gb + b.gb + c.gb} 1 0">${t(a)}${t(b)}${t(c)}</div>
+    <div class="fila" style="flex:${otros.gb + d.gb + e.gb + libre} 1 0">${t(otros, "otros")}${t(d)}<div class="col" style="flex:${e.gb + libre} 1 0">${t(L, "libre")}${t(e)}</div></div></div>${pie}</div>`;
+}
+function tanque() {
+  const tono = ["#1d4e9e", "#3a72c8", "#f0673a", "#6f9fe0", "#9dc0ee"];
+  const capas = [{nombre: "Libre", gb: libre}, ...carpetas.map((c, i) => ({...c, c: tono[i]})), {...otros, c: "#b9c5d6"}];
+  return `<div class="w tanque"><div class="cuerpo"><div class="tubo">${capas.map(x => `<i style="flex:${x.gb} 1 0;--c:${x.c}" ${tip(x)}></i>`).join("")}</div>
+    <div class="der"><h2 class="num">${n(libre)} GB</h2><div class="sub">libres de ${total} en C:</div><div class="aviso">Se llena en ${dias} días</div>
+    <ul class="num">${carpetas.map((c, i) => `<li class="${crece(c)}" style="--c:${tono[i]}" ${tip(c)}><span>${c.nombre}</span><span>${c === top1 ? cambio(c) + " · " : ""}${n(c.gb, 0)} GB</span></li>`).join("")}<li style="--c:#b9c5d6"><span>Otros</span><span>${n(otros.gb, 0)} GB</span></li></ul></div></div>${pie}</div>`;
+}
+const V = {cristal: ["A · Cristal", cristal], mosaico: ["B · Mosaico", mosaico], tanque: ["C · Tanque", tanque]};
+const v = new URLSearchParams(location.search).get("v");
+document.body.className = V[v] ? "solo" : "galeria";
+document.body.insertAdjacentHTML("beforeend", (V[v] ? [V[v]] : Object.values(V)).map(([t, f]) => `<figure>${f()}<figcaption>${t}</figcaption></figure>`).join(""));
+</script>
+</body>
+</html>

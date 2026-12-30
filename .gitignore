@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+posicion.json
+# Foto de Bing: solo sirve de fondo en local
+docs/design/ronda-2-html/fondo.jpg
