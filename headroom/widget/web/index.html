@@ -33,30 +33,39 @@ body:hover .cerrar{opacity:1}
 </style>
 </head>
 <body oncontextmenu="return false">
+<div class="w mosaico" id="vista"></div>
+<button class="cerrar" title="Cerrar el widget" aria-label="Cerrar el widget">×</button>
 <script src="datos.js"></script>
 <script>
-const {total, libre, carpetas} = DATOS;
-const n = (x, d = 1) => x.toLocaleString("es-MX", {minimumFractionDigits: d, maximumFractionDigits: d}).replace(".", ",");
-const usado = total - libre, max = Math.max(...carpetas.map(c => c.gb));
-const otros = {nombre: "Otros", gb: usado - carpetas.reduce((s, c) => s + c.gb, 0)};
-const semana = carpetas.reduce((s, c) => s + c.cambio, 0);
-const dias = semana > 0 ? Math.round(libre / (semana / 7)) : null;
+// Solo dibuja. El espacio viene de Python (api.py); las carpetas son de prueba hasta que haya historial.
+const {carpetas, otros} = DATOS;
+const n = (x, d = 1) => x.toLocaleString("es-ES", {minimumFractionDigits: d, maximumFractionDigits: d});
 const top1 = carpetas.reduce((a, b) => b.cambio > a.cambio ? b : a);
 const cambio = c => c.cambio ? (c.cambio > 0 ? "+" : "−") + n(Math.abs(c.cambio)) : "0";
-const crece = c => c === top1 ? "crece" : "";
 const tip = c => `title="${c.nombre}: ${n(c.gb)} GB${c.cambio === undefined ? "" : ` · ${cambio(c)} GB en 7 días`}"`;
-const pie = `<div class="pie"><span>Datos de prueba</span><span>Cambios en 7 días</span></div>`;
 
-function mosaico() {
+function mosaico({unidad, total, libre}) {
   const [a, b, c, d, e] = carpetas, L = {nombre: "Libre", gb: libre};
-  const t = (x, k = "") => `<div class="t ${k || crece(x)}" style="flex:${x.gb} 1 0" ${tip(x)}><b>${x.nombre}</b><span class="num">${n(x.gb)}</span>${x === top1 ? `<b>${cambio(x)}</b>` : ""}</div>`;
-  return `<div class="w mosaico"><div class="top"><div><h2 class="num">${n(libre)}<small>GB</small></h2><div class="sub">libres de ${total} en C:</div></div>
-    <div class="dias"><b>${dias} días</b>para llenarse</div></div>
+  const t = (x, k = "") => `<div class="t ${k || (x === top1 ? "crece" : "")}" style="flex:${x.gb} 1 0" ${tip(x)}><b>${x.nombre}</b><span class="num">${n(x.gb)}</span>${x === top1 ? `<b>${cambio(x)}</b>` : ""}</div>`;
+  return `<div class="top"><div><h2 class="num">${n(libre)}<small>GB</small></h2><div class="sub">libres de ${n(total, 0)} en ${unidad}</div></div></div>
     <div class="mapa"><div class="fila" style="flex:${a.gb + b.gb + c.gb} 1 0">${t(a)}${t(b)}${t(c)}</div>
-    <div class="fila" style="flex:${otros.gb + d.gb + e.gb + libre} 1 0">${t(otros, "otros")}${t(d)}<div class="col" style="flex:${e.gb + libre} 1 0">${t(L, "libre")}${t(e)}</div></div></div>${pie}</div>`;
+    <div class="fila" style="flex:${otros.gb + d.gb + e.gb + libre} 1 0">${t(otros, "otros")}${t(d)}<div class="col" style="flex:${e.gb + libre} 1 0">${t(L, "libre")}${t(e)}</div></div></div>
+    <div class="pie"><span>Carpetas: datos de prueba</span></div>`;
 }
-document.body.insertAdjacentHTML("beforeend", mosaico());
-document.querySelector(".w").insertAdjacentHTML("beforeend", '<button class="cerrar" title="Cerrar el widget" aria-label="Cerrar el widget">×</button>');
+
+const vista = document.querySelector("#vista");
+let anterior;
+async function actualizar() {
+  const estado = await window.pywebview.api.estado();
+  const html = estado ? mosaico(estado) : '<div class="sub">No se pudo leer el disco. Se reintenta cada minuto.</div>';
+  // Redibujar sin cambios cerraría el texto de ayuda que se esté leyendo
+  if (html !== anterior) vista.innerHTML = anterior = html;
+}
+window.addEventListener("pywebviewready", () => {
+  actualizar();
+  setInterval(actualizar, 60_000);
+});
+
 const x = document.querySelector(".cerrar");
 x.addEventListener("mousedown", e => e.stopPropagation());
 x.addEventListener("click", () => window.pywebview?.api.cerrar());

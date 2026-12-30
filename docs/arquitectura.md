@@ -1,6 +1,6 @@
 # Arquitectura de Headroom
 
-Decidida el 2026-12-30. Describe lo que se va a construir; hoy solo existe el prototipo (`index.html`, `datos.js`, `widget.py`).
+Decidida el 2026-12-30. Describe el diseño completo; lo que ya existe está marcado en [Orden de construcción](#orden-de-construcción).
 
 ## Qué tiene que responder el widget
 
@@ -59,7 +59,7 @@ Todo va en `%LOCALAPPDATA%\Headroom`, fuera del repo y con rutas absolutas: una 
 | `config.json` | Grupos con nombre y umbrales. Opcional; lo edita el usuario |
 | `historial.db` | Lecturas y escaneos. Lo escribe el programa |
 | `posicion.json` | Dónde está el widget |
-| `headroom.log` | Log rotativo |
+| `widget.log`, `recolector.log` | Log rotativo, uno por proceso: Windows no deja rotar un archivo que otro proceso tiene abierto |
 
 ### Historial (SQLite)
 
@@ -165,7 +165,7 @@ Antes de construir el recolector. Si algo falla, cambia el diseño de esa parte:
 
 ## Orden de construcción
 
-1. **Base:** estructura, configuración, log, pruebas y espacio libre real.
+1. **Hecho (2026-12-30). Base:** estructura, configuración, log, pruebas y espacio libre real.
 2. **Historial:** las comprobaciones de arriba, el recolector y la base de datos.
 3. **Pantalla:** elección de carpetas, crecimiento, tendencia y los estados sin datos. Se elimina `datos.js`.
 4. **Inicio con Windows.**

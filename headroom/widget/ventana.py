@@ -1,4 +1,4 @@
-"""Muestra index.html como un widget pegado al escritorio de Windows."""
+"""La ventana sin bordes pegada al escritorio de Windows."""
 import ctypes
 import json
 import threading
@@ -7,8 +7,7 @@ from pathlib import Path
 
 import webview
 
-AQUI = Path(__file__).parent
-POSICION = AQUI / "posicion.json"
+PAGINA = Path(__file__).parent / "web" / "index.html"
 TITULO = "Headroom"
 ANCHO, ALTO, MARGEN = 360, 430, 24
 
@@ -42,20 +41,20 @@ SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE, SWP_FRAMECHANGED = 0x1, 0x2, 0x10, 0x20
 EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND = 0x3, 0x17
 
 
-def posicion_inicial(ancho, alto, margen):
+def posicion_inicial(archivo, ancho, alto, margen):
     """La última posición si sigue dentro de una pantalla; si no, abajo a la derecha."""
     try:
-        x, y = json.loads(POSICION.read_text())
+        x, y = json.loads(archivo.read_text())
         if u32.MonitorFromRect(ctypes.byref(wintypes.RECT(x, y, x + ancho, y + alto)), 0):
             return x, y
-    except (OSError, ValueError):
+    except (OSError, ValueError, TypeError):
         pass
     util = wintypes.RECT()
     u32.SystemParametersInfoW(0x30, 0, ctypes.byref(util), 0)  # SPI_GETWORKAREA
     return util.right - ancho - margen, util.bottom - alto - margen
 
 
-def pegar_al_escritorio(hwnd):
+def pegar_al_escritorio(hwnd, archivo_posicion):
     # El escritorio como dueño: queda detrás de las ventanas y Win+D no lo oculta.
     u32.SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, u32.FindWindowW("Progman", None))
     estilo = u32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
@@ -65,7 +64,7 @@ def pegar_al_escritorio(hwnd):
     dwm.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(redondeado), 4)
     # pywebview descuenta el marco aunque no lo haya, así que el tamaño se fija aquí.
     ancho, alto, margen = (v * u32.GetDpiForWindow(hwnd) // 96 for v in (ANCHO, ALTO, MARGEN))
-    x, y = posicion_inicial(ancho, alto, margen)
+    x, y = posicion_inicial(archivo_posicion, ancho, alto, margen)
     u32.SetWindowPos(hwnd, HWND_BOTTOM, x, y, ancho, alto, SWP_NOACTIVATE | SWP_FRAMECHANGED)
 
 
@@ -82,27 +81,23 @@ def mantener_al_fondo(hwnd):
         pass
 
 
-class Api:
-    def cerrar(self):
-        ventana.destroy()
+def abrir(api, archivo_posicion):
+    """Abre el widget y no vuelve hasta que se cierra."""
+    ventana = webview.create_window(
+        TITULO, str(PAGINA), js_api=api, width=ANCHO, height=ALTO,
+        frameless=True, easy_drag=True, resizable=False, focus=False, background_color="#0d1a1c",
+    )
 
+    def al_mostrar():
+        hwnd = ventana.native.Handle.ToInt64()
+        pegar_al_escritorio(hwnd, archivo_posicion)
+        threading.Thread(target=mantener_al_fondo, args=(hwnd,), daemon=True).start()
 
-def al_mostrar():
-    hwnd = ventana.native.Handle.ToInt64()
-    pegar_al_escritorio(hwnd)
-    threading.Thread(target=mantener_al_fondo, args=(hwnd,), daemon=True).start()
+    def al_cerrar():
+        r = wintypes.RECT()
+        if u32.GetWindowRect(ventana.native.Handle.ToInt64(), ctypes.byref(r)):
+            archivo_posicion.write_text(json.dumps([r.left, r.top]))
 
-
-def al_cerrar():
-    r = wintypes.RECT()
-    if u32.GetWindowRect(ventana.native.Handle.ToInt64(), ctypes.byref(r)):
-        POSICION.write_text(json.dumps([r.left, r.top]))
-
-
-ventana = webview.create_window(
-    TITULO, str(AQUI / "index.html"), js_api=Api(), width=ANCHO, height=ALTO,
-    frameless=True, easy_drag=True, resizable=False, focus=False, background_color="#0d1a1c",
-)
-ventana.events.shown += al_mostrar
-ventana.events.closing += al_cerrar
-webview.start()
+    ventana.events.shown += al_mostrar
+    ventana.events.closing += al_cerrar
+    webview.start()
