@@ -22,7 +22,7 @@ def abrir_widget(config, historial):
     from headroom.widget import ventana
     from headroom.widget.api import Api
 
-    ventana.abrir(Api(config.unidad, historial), CARPETA_DATOS / "posicion.json")
+    ventana.abrir(Api(config, historial), CARPETA_DATOS / "posicion.json")
 
 
 def hacer_escaneo(config, historial, una_vez_al_dia):

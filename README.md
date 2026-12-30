@@ -2,7 +2,11 @@
 
 Widget de escritorio para Windows que muestra cuánto espacio queda en el disco, qué carpetas lo ocupan y cuál crece más.
 
-**Estado: en construcción.** El espacio libre y el total son reales. El tamaño de las carpetas ya se guarda cada día, pero el widget todavía muestra carpetas de prueba.
+**Estado: en uso, en construcción.** Falta que se abra solo al iniciar Windows.
+
+- Muestra las 5 carpetas que más ocupan. La que más crece sale siempre, en ámbar.
+- El crecimiento aparece cuando hay escaneos con al menos 5 días de diferencia.
+- «Días para llenarse» aparece tras 7 días de lecturas del espacio libre.
 
 ## Uso
 
@@ -43,10 +47,8 @@ La posición, el historial, los logs y la configuración están en `%LOCALAPPDAT
 
 ## Pendiente
 
-1. Mostrar las carpetas reales del historial.
-2. Crecimiento y días para llenarse.
-3. Abrirse solo al iniciar Windows.
-4. Probar que se arrastra bien con el ratón.
+1. Abrirse solo al iniciar Windows.
+2. Probar que se arrastra bien con el ratón.
 
 El detalle y el orden están en [docs/arquitectura.md](docs/arquitectura.md).
 

@@ -54,13 +54,24 @@ def test_un_escaneo_que_falla_a_medias_no_deja_nada(archivo):
     assert consultar(archivo, "SELECT * FROM carpeta") == []
 
 
-def test_ultimo_escaneo_es_el_de_esa_unidad(archivo):
+def test_lee_lo_que_guardo_de_cada_unidad(archivo):
     historial = Historial(archivo)
-    assert historial.ultimo_escaneo("C:") is None
+    assert historial.fechas_escaneos("C:") == []
 
-    for unidad, horas in (("C:", 1), ("C:", 0), ("D:", 5)):
-        historial.guardar_escaneo(Escaneo(AHORA + timedelta(hours=horas), unidad, 1, {}))
-    assert historial.ultimo_escaneo("C:") == AHORA + HORA
+    reciente = Escaneo(AHORA + HORA, "C:", 700, {"C:\\Users": 600})
+    for escaneo in (reciente, Escaneo(AHORA, "C:", 1, {}), Escaneo(AHORA, "D:", 2, {"D:\\a": 2})):
+        historial.guardar_escaneo(escaneo)
+
+    assert historial.fechas_escaneos("C:") == [AHORA, AHORA + HORA]
+    assert historial.leer_escaneo("C:", AHORA + HORA) == reciente
+
+
+def test_lecturas_desde_una_fecha(archivo):
+    historial = Historial(archivo)
+    for horas in range(3):
+        historial.guardar_lectura("C:", Espacio(100, horas), AHORA + horas * HORA)
+
+    assert historial.lecturas("C:", AHORA + HORA) == [(AHORA + HORA, 1), (AHORA + 2 * HORA, 2)]
 
 
 def test_no_toca_un_historial_de_una_version_mas_nueva(archivo):

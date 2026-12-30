@@ -1,10 +1,12 @@
 """Lo que la página puede pedir a Python."""
 import logging
+import math
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import webview
 
+from headroom import calculos
 from headroom.calculos import a_gb
 from headroom.servicios.disco import leer_espacio
 
@@ -15,36 +17,71 @@ ENTRE_LECTURAS = timedelta(hours=1)
 
 class Api:
     # pywebview publica los atributos sin guion bajo: los internos lo llevan.
-    def __init__(self, unidad, historial, leer=leer_espacio):
-        self._unidad = unidad
+    def __init__(self, config, historial, leer=leer_espacio):
+        self._config = config
         self._historial = historial
         self._leer = leer
         self._fallos = set()
 
     def estado(self):
-        """El espacio en GB, o None si no se pudo leer."""
+        """Todo lo que se dibuja, en GB, o None si no se pudo leer el disco."""
         try:
-            espacio = self._leer(self._unidad)
+            espacio = self._leer(self._config.unidad)
         except OSError as error:
             self._anotar_fallo("leer el espacio", error)
             return None
         self._fallos.discard("leer el espacio")
-        self._guardar(espacio)
-        return {"unidad": self._unidad, "total": a_gb(espacio.total), "libre": a_gb(espacio.libre)}
 
-    def _guardar(self, espacio):
+        estado = {"unidad": self._config.unidad, "total": a_gb(espacio.total), "libre": a_gb(espacio.libre)}
         # Sin historial, el espacio libre se sigue mostrando
         try:
-            self._historial.guardar_lectura(self._unidad, espacio, datetime.now(timezone.utc), ENTRE_LECTURAS)
+            ahora = datetime.now(timezone.utc)
+            self._historial.guardar_lectura(self._config.unidad, espacio, ahora, ENTRE_LECTURAS)
+            estado |= self._tendencia(espacio, ahora) | self._carpetas(espacio, ahora)
         except sqlite3.Error as error:
-            self._anotar_fallo("guardar la lectura", error)
-        else:
-            self._fallos.discard("guardar la lectura")
+            self._anotar_fallo("usar el historial", error)
+            return estado | {"aviso": "No se pudo leer el historial. El detalle está en widget.log."}
+        self._fallos.discard("usar el historial")
+        return estado
+
+    def _tendencia(self, espacio, ahora):
+        desde = ahora - timedelta(days=calculos.DIAS_TENDENCIA)
+        dias = calculos.dias_para_llenarse(self._historial.lecturas(self._config.unidad, desde), espacio.libre)
+        if dias is None:
+            return {}
+        # JSON no tiene infinito
+        return {"estable": True} if math.isinf(dias) else {"dias": math.floor(dias)}
+
+    def _carpetas(self, espacio, ahora):
+        unidad, grupos = self._config.unidad, self._config.grupos
+        fechas = self._historial.fechas_escaneos(unidad)
+        if not fechas:
+            return {"aviso": "Falta el primer escaneo. Se hará al iniciar sesión o desbloquear el equipo."}
+
+        actuales = calculos.agrupar(self._historial.leer_escaneo(unidad, fechas[-1]).carpetas, grupos)
+        anterior = calculos.fecha_para_comparar(fechas)
+        anteriores = anterior and calculos.agrupar(self._historial.leer_escaneo(unidad, anterior).carpetas, grupos)
+        elegidas = calculos.elegir(actuales, anteriores)
+        crece = calculos.la_que_mas_crece(elegidas)
+        otros = espacio.total - espacio.libre - sum(carpeta.asignado for carpeta in elegidas)
+        return {
+            "carpetas": [{
+                "nombre": carpeta.nombre,
+                "gb": a_gb(carpeta.asignado),
+                "cambio": None if carpeta.cambio is None else a_gb(carpeta.cambio),
+                "crece": carpeta is crece,
+            } for carpeta in elegidas],
+            # El espacio es de ahora y las carpetas del escaneo: tras borrar mucho, la resta puede ser negativa
+            "otros": a_gb(max(otros, 0)),
+            "escaneo": fechas[-1].isoformat(),
+            "atrasado": ahora - fechas[-1] > calculos.ATRASO,
+            "comparado": anterior and round((fechas[-1] - anterior) / timedelta(days=1)),
+        }
 
     def _anotar_fallo(self, accion, error):
         # Se intenta cada minuto: solo se anota el primer fallo seguido
         if accion not in self._fallos:
-            logger.error("No se pudo %s de %s: %s", accion, self._unidad, error)
+            logger.error("No se pudo %s de %s: %s", accion, self._config.unidad, error)
         self._fallos.add(accion)
 
     def cerrar(self):

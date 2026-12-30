@@ -67,7 +67,7 @@ def test_si_el_escaneo_falla_no_guarda_nada():
 ])
 def test_el_escaneo_de_hoy_va_por_dia_local(ultimo, esperado):
     class Historial:
-        def ultimo_escaneo(self, unidad):
-            return ultimo and ultimo.astimezone(timezone.utc)
+        def fechas_escaneos(self, unidad):
+            return [ultimo.astimezone(timezone.utc)] if ultimo else []
 
     assert hay_escaneo_de_hoy("C:", Historial()) is esperado

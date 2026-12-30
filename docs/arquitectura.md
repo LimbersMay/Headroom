@@ -104,13 +104,13 @@ Se guardan carpetas, no grupos. Así se puede cambiar la configuración sin perd
 1. Compiten las carpetas que están justo dentro de `C:\`, de cada perfil de usuario y de sus Documentos. Esos contenedores no compiten: `C:\Users` sería siempre la mayor y no diría nada.
 2. La misma carpeta en varios perfiles (AppData, Descargas) se suma en una.
 3. Las que forman parte de un grupo configurado compiten juntas, como el grupo.
-4. Se muestran las 5 mayores, las que caben en el diseño «Mosaico». Si la que más crece no está entre ellas, ocupa el quinto lugar.
+4. Se muestran las 5 mayores, las que caben en el diseño «Mosaico». Si la que más crece no está entre ellas, ocupa el quinto lugar. Un crecimiento de menos de 50 MB no cuenta.
 
 Una carpeta que entra trae su crecimiento, porque el historial guarda también las que no se muestran.
 
 **Otros.** Espacio usado menos la suma de las 5 mostradas. Incluye lo que el escáner no ve.
 
-**Crecimiento.** El último escaneo contra el más cercano a 7 días antes. Si no hay ninguno entre 5 y 10 días, no se muestra.
+**Crecimiento.** El último escaneo contra el más cercano a 7 días antes. Si no hay ninguno entre 5 y 10 días, no se muestra. Una carpeta que no estaba en el anterior cuenta desde cero: ocupaba menos de 50 MB.
 
 **Días para llenarse.** Sale de las lecturas de espacio libre, no de sumar carpetas: mover archivos o mandarlos a la papelera hace crecer una carpeta sin gastar disco. En dos días medidos, Documentos y Descargas crecieron 29 GB y el espacio libre bajó 5.
 
@@ -140,8 +140,8 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 
 ## Widget
 
-- Lee el espacio libre cada minuto y lo guarda en el historial cada hora.
-- Busca un escaneo nuevo cada pocos minutos.
+- Cada minuto lee el espacio libre y el historial, así que un escaneo nuevo aparece solo.
+- Guarda una lectura de espacio libre cada hora.
 
 | Situación | Qué muestra |
 | --- | --- |
@@ -169,10 +169,8 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 
 1. **Hecho (2026-12-30). Base:** estructura, configuración, log, pruebas y espacio libre real.
 2. **Hecho (2026-12-30). Historial:** el recolector y la base de datos.
-3. **Pantalla:** elección de carpetas, crecimiento, tendencia y los estados sin datos. Se elimina `datos.js`.
+3. **Hecho (2026-12-30). Pantalla:** elección de carpetas, crecimiento, tendencia y los estados sin datos.
 4. **Inicio con Windows.**
-
-El widget guarda lecturas de espacio libre desde el paso 2, así que la tendencia ya tendrá días acumulados al llegar al 3.
 
 ## Fuera de alcance por ahora
 

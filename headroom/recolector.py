@@ -10,9 +10,9 @@ logger = logging.getLogger("headroom.recolector")
 
 
 def hay_escaneo_de_hoy(unidad, historial) -> bool:
-    ultimo = historial.ultimo_escaneo(unidad)
+    fechas = historial.fechas_escaneos(unidad)
     # El día es el del usuario, no el de UTC
-    return ultimo is not None and ultimo.astimezone().date() == datetime.now().date()
+    return bool(fechas) and fechas[-1].astimezone().date() == datetime.now().date()
 
 
 def recolectar(config, escaner, historial, leer=leer_espacio):

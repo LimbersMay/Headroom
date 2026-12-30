@@ -55,19 +55,34 @@ class Historial:
             db.executemany("INSERT INTO carpeta (escaneo, ruta, asignado) VALUES (?, ?, ?)",
                            [(cursor.lastrowid, ruta, asignado) for ruta, asignado in escaneo.carpetas.items()])
 
-    def ultimo_escaneo(self, unidad: str) -> datetime | None:
-        with self._conectar() as db:
-            fecha = db.execute("SELECT MAX(fecha) FROM escaneo WHERE unidad = ?", (unidad,)).fetchone()[0]
-        return _fecha(fecha) if fecha else None
+    def fechas_escaneos(self, unidad: str) -> list[datetime]:
+        """De la más antigua a la más reciente."""
+        with self._conectar("DEFERRED") as db:
+            filas = db.execute("SELECT fecha FROM escaneo WHERE unidad = ? ORDER BY fecha", (unidad,)).fetchall()
+        return [_fecha(fecha) for fecha, in filas]
+
+    def leer_escaneo(self, unidad: str, fecha: datetime) -> Escaneo:
+        with self._conectar("DEFERRED") as db:
+            numero, asignado = db.execute("SELECT id, asignado FROM escaneo WHERE unidad = ? AND fecha = ?",
+                                          (unidad, _texto(fecha))).fetchone()
+            carpetas = dict(db.execute("SELECT ruta, asignado FROM carpeta WHERE escaneo = ?", (numero,)))
+        return Escaneo(fecha, unidad, asignado, carpetas)
+
+    def lecturas(self, unidad: str, desde: datetime) -> list[tuple[datetime, int]]:
+        """Fecha y bytes libres de cada lectura."""
+        with self._conectar("DEFERRED") as db:
+            filas = db.execute("SELECT fecha, libre FROM espacio WHERE unidad = ? AND fecha >= ? ORDER BY fecha",
+                               (unidad, _texto(desde))).fetchall()
+        return [(_fecha(fecha), libre) for fecha, libre in filas]
 
     @contextmanager
-    def _conectar(self):
+    def _conectar(self, tipo="IMMEDIATE"):
         """Una transacción: se guarda todo o, si algo falla, nada."""
         db = sqlite3.connect(self._archivo, timeout=10, isolation_level=None)
         try:
             db.execute("PRAGMA foreign_keys = ON")
             self._preparar(db)
-            db.execute("BEGIN IMMEDIATE")
+            db.execute(f"BEGIN {tipo}")
             try:
                 yield db
             except BaseException:

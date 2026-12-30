@@ -25,32 +25,62 @@ body:hover .cerrar{opacity:1}
 .mosaico .col{flex-direction:column}
 .mosaico .t{background:#1f4a4c;border-radius:5px;padding:7px 5px;min-width:0;min-height:0;overflow:hidden;font-size:11.5px;line-height:1.25;transition:filter .2s}
 .mosaico .t:hover{filter:brightness(1.25)}
-.mosaico .t b{display:block;font-weight:600}
+.mosaico .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mosaico .t.otros{background:#172f32;color:#a9c2bf}
-.mosaico .t.crece{background:#ffb547;color:#231600}
-.mosaico .t.libre{background:none;box-shadow:inset 0 0 0 1.5px #e8f1ef;padding:5px 6px}
+.mosaico .t.crece{background:#ffb547;color:#231600;min-height:58px}
+.mosaico .t.libre{background:none;box-shadow:inset 0 0 0 1.5px #e8f1ef;padding:5px 6px;min-height:40px}
+.mosaico .col{min-width:54px}
 .mosaico .pie{color:#93aeab}
+.mosaico .pie .atrasado{color:#ffb547}
 </style>
 </head>
 <body oncontextmenu="return false">
 <div class="w mosaico" id="vista"></div>
 <button class="cerrar" title="Cerrar el widget" aria-label="Cerrar el widget">×</button>
-<script src="datos.js"></script>
 <script>
-// Solo dibuja. El espacio viene de Python (api.py); las carpetas son de prueba hasta que haya historial.
-const {carpetas, otros} = DATOS;
+// Solo dibuja: todos los datos vienen de Python (api.py).
 const n = (x, d = 1) => x.toLocaleString("es-ES", {minimumFractionDigits: d, maximumFractionDigits: d});
-const top1 = carpetas.reduce((a, b) => b.cambio > a.cambio ? b : a);
-const cambio = c => c.cambio ? (c.cambio > 0 ? "+" : "−") + n(Math.abs(c.cambio)) : "0";
-const tip = c => `title="${c.nombre}: ${n(c.gb)} GB${c.cambio === undefined ? "" : ` · ${cambio(c)} GB en 7 días`}"`;
+const cambio = x => (n(Math.abs(x)) === n(0) ? "" : x > 0 ? "+" : "−") + n(Math.abs(x));
+// Los nombres salen del disco y de la configuración: pueden llevar & o comillas
+const seguro = texto => texto.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
-function mosaico({unidad, total, libre}) {
-  const [a, b, c, d, e] = carpetas, L = {nombre: "Libre", gb: libre};
-  const t = (x, k = "") => `<div class="t ${k || (x === top1 ? "crece" : "")}" style="flex:${x.gb} 1 0" ${tip(x)}><b>${x.nombre}</b><span class="num">${n(x.gb)}</span>${x === top1 ? `<b>${cambio(x)}</b>` : ""}</div>`;
-  return `<div class="top"><div><h2 class="num">${n(libre)}<small>GB</small></h2><div class="sub">libres de ${n(total, 0)} en ${unidad}</div></div></div>
-    <div class="mapa"><div class="fila" style="flex:${a.gb + b.gb + c.gb} 1 0">${t(a)}${t(b)}${t(c)}</div>
-    <div class="fila" style="flex:${otros.gb + d.gb + e.gb + libre} 1 0">${t(otros, "otros")}${t(d)}<div class="col" style="flex:${e.gb + libre} 1 0">${t(L, "libre")}${t(e)}</div></div></div>
-    <div class="pie"><span>Carpetas: datos de prueba</span></div>`;
+function cuando(iso) {
+  const fecha = new Date(iso), dia = f => new Date(f).setHours(0, 0, 0, 0);
+  const hace = Math.round((dia(new Date()) - dia(fecha)) / 864e5);
+  const hora = fecha.toLocaleTimeString("es-ES", {hour: "2-digit", minute: "2-digit"});
+  return hace === 0 ? `hoy ${hora}` : hace === 1 ? `ayer ${hora}` : fecha.toLocaleDateString("es-ES", {day: "numeric", month: "short"});
+}
+
+function tendencia({dias, estable}) {
+  if (estable) return '<div class="dias"><b>Estable</b>no se está llenando</div>';
+  if (dias === undefined) return "";
+  const texto = dias > 365 ? "+1 año" : dias < 1 ? "Menos de 1 día" : dias === 1 ? "1 día" : `${dias} días`;
+  return `<div class="dias"><b>${texto}</b>para llenarse</div>`;
+}
+
+function mapa({libre, carpetas, otros, comparado}) {
+  const t = (c, clase = "") => {
+    const nombre = seguro(c.nombre), hayCambio = c.cambio != null;
+    const ayuda = `${nombre}: ${n(c.gb)} GB${hayCambio ? ` · ${cambio(c.cambio)} GB en ${comparado} días` : ""}`;
+    return `<div class="t ${clase || (c.crece ? "crece" : "")}" style="flex:${c.gb} 1 0" title="${ayuda}"><b>${nombre}</b><span class="num">${n(c.gb)}</span>${c.crece ? `<b>${cambio(c.cambio)}</b>` : ""}</div>`;
+  };
+  const suma = lista => lista.reduce((total, c) => total + c.gb, 0);
+  const arriba = carpetas.slice(0, 3), [cuarta, quinta] = carpetas.slice(3);
+  const o = {nombre: "Otros", gb: otros}, l = {nombre: "Libre", gb: libre};
+  const columna = [l, quinta].filter(Boolean), abajo = [o, cuarta, ...columna].filter(Boolean);
+  return `<div class="mapa"><div class="fila" style="flex:${suma(arriba)} 1 0">${arriba.map(c => t(c)).join("")}</div>
+    <div class="fila" style="flex:${suma(abajo)} 1 0">${t(o, "otros")}${cuarta ? t(cuarta) : ""}<div class="col" style="flex:${suma(columna)} 1 0">${t(l, "libre")}${quinta ? t(quinta) : ""}</div></div></div>
+    `;
+}
+
+function pie({escaneo, atrasado, comparado}) {
+  return `<div class="pie"><span class="${atrasado ? "atrasado" : ""}">Carpetas: ${cuando(escaneo)}</span><span>${comparado ? `Cambios en ${comparado} días` : "Aún sin cambios que comparar"}</span></div>`;
+}
+
+function mosaico(estado) {
+  const {unidad, total, libre, aviso} = estado;
+  return `<div class="top"><div><h2 class="num">${n(libre)}<small>GB</small></h2><div class="sub">libres de ${n(total, 0)} en ${unidad}</div></div>${tendencia(estado)}</div>
+    ${aviso ? `<div class="sub">${aviso}</div>` : mapa(estado) + pie(estado)}`;
 }
 
 const vista = document.querySelector("#vista");
