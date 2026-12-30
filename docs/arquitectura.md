@@ -14,7 +14,7 @@ Decidida el 2026-12-30. Describe el diseño completo; lo que ya existe está mar
 Dos procesos que no se hablan entre sí. Solo comparten una base de datos.
 
 ```
-Recolector (una vez al día)
+Recolector (la primera vez que se usa el equipo cada día)
   └─ pide el escaneo a WizTree → CSV → resumen → historial.db
                                                       │
 Widget (siempre abierto)                              ▼
@@ -132,7 +132,7 @@ Si algo falla, no guarda nada, lo escribe en el log y termina con error.
 WizTree necesita permisos de administrador para leer el índice del disco; sin ellos recorre carpeta por carpeta y es mucho más lento.
 
 - Una tarea programada **con** permisos ejecuta solo `WizTree64.exe`, con argumentos fijos y sin horario.
-- Otra tarea **sin** permisos ejecuta el recolector cada día y lanza la primera.
+- Otra tarea **sin** permisos ejecuta el recolector, que lanza la primera. Arranca al iniciar sesión y al desbloquear (abrir la tapa no cuenta como inicio de sesión), y con `--una-vez-al-dia` sale sin hacer nada si ya hay un escaneo de hoy. Si el escaneo falla, se reintenta en el siguiente desbloqueo.
 
 Las crea `scripts/instalar-tareas.ps1`. La tarea escanea siempre `C:`; con otra unidad en la configuración, el recolector da error.
 

@@ -9,6 +9,12 @@ from headroom.servicios.disco import leer_espacio
 logger = logging.getLogger("headroom.recolector")
 
 
+def hay_escaneo_de_hoy(unidad, historial) -> bool:
+    ultimo = historial.ultimo_escaneo(unidad)
+    # El día es el del usuario, no el de UTC
+    return ultimo is not None and ultimo.astimezone().date() == datetime.now().date()
+
+
 def recolectar(config, escaner, historial, leer=leer_espacio):
     escaneo = escaner.escanear(config.unidad)
 

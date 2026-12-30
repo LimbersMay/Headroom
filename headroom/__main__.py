@@ -4,7 +4,7 @@ import ctypes
 import logging
 
 from headroom.config import CARPETA_DATOS, ConfigInvalida, cargar
-from headroom.recolector import recolectar
+from headroom.recolector import hay_escaneo_de_hoy, recolectar
 from headroom.servicios.escaner import ErrorEscaneo, EscanerWizTree
 from headroom.servicios.historial import Historial
 from headroom.servicios.registro import iniciar_registro
@@ -25,14 +25,18 @@ def abrir_widget(config, historial):
     ventana.abrir(Api(config.unidad, historial), CARPETA_DATOS / "posicion.json")
 
 
-def hacer_escaneo(config, historial):
+def hacer_escaneo(config, historial, una_vez_al_dia):
+    if una_vez_al_dia and hay_escaneo_de_hoy(config.unidad, historial):
+        return
     recolectar(config, EscanerWizTree(CARPETA_DATOS / "escaneo.csv"), historial)
 
 
 def main(argumentos=None):
     parser = argparse.ArgumentParser(prog="headroom", description="Cuánto espacio queda en el disco y qué lo ocupa")
     parser.add_argument("modo", nargs="?", default="widget", choices=["widget", "recolectar"])
-    modo = parser.parse_args(argumentos).modo
+    parser.add_argument("--una-vez-al-dia", action="store_true", help="no repite el escaneo si ya hay uno de hoy")
+    opciones = parser.parse_args(argumentos)
+    modo = opciones.modo
 
     CARPETA_DATOS.mkdir(parents=True, exist_ok=True)
     ruta_log = CARPETA_DATOS / ("widget.log" if modo == "widget" else "recolector.log")
@@ -44,7 +48,7 @@ def main(argumentos=None):
         if modo == "widget":
             abrir_widget(config, historial)
         else:
-            hacer_escaneo(config, historial)
+            hacer_escaneo(config, historial, opciones.una_vez_al_dia)
         return 0
     except (ConfigInvalida, ErrorEscaneo) as error:
         logger.error("%s", error)

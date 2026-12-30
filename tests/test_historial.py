@@ -54,6 +54,15 @@ def test_un_escaneo_que_falla_a_medias_no_deja_nada(archivo):
     assert consultar(archivo, "SELECT * FROM carpeta") == []
 
 
+def test_ultimo_escaneo_es_el_de_esa_unidad(archivo):
+    historial = Historial(archivo)
+    assert historial.ultimo_escaneo("C:") is None
+
+    for unidad, horas in (("C:", 1), ("C:", 0), ("D:", 5)):
+        historial.guardar_escaneo(Escaneo(AHORA + timedelta(hours=horas), unidad, 1, {}))
+    assert historial.ultimo_escaneo("C:") == AHORA + HORA
+
+
 def test_no_toca_un_historial_de_una_version_mas_nueva(archivo):
     db = sqlite3.connect(archivo)
     db.execute("PRAGMA user_version = 99")

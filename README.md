@@ -24,7 +24,9 @@ Necesita [WizTree](https://diskanalyzer.com/) instalado en Archivos de programa.
 pwsh -ExecutionPolicy Bypass -File scripts\instalar-tareas.ps1
 ```
 
-Crea dos tareas programadas: una con permisos de administrador que solo ejecuta WizTree, y otra sin permisos que la lanza cada día a las 13:00 (`-Hora 09:30` para cambiarla) y guarda el resumen. Windows pide confirmación una vez.
+Crea dos tareas programadas: una con permisos de administrador que solo ejecuta WizTree, y otra sin permisos que la lanza y guarda el resumen. Windows pide confirmación una vez.
+
+El escaneo se hace la primera vez que inicias sesión o desbloqueas el equipo cada día.
 
 Para escanear en el momento: `.venv\Scripts\python -m headroom recolectar`. El resultado queda en `recolector.log`.
 

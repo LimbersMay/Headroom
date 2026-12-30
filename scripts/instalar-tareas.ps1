@@ -1,8 +1,8 @@
 # Crea las dos tareas programadas de Headroom. Se puede repetir: solo crea lo que falta.
 #   Headroom - Escaneo:    con permisos de administrador y sin horario. Solo ejecuta WizTree.
-#   Headroom - Recolector: sin permisos, una vez al día. Lanza la anterior y guarda el resumen.
+#   Headroom - Recolector: sin permisos. Al iniciar sesión o desbloquear, lanza la anterior y guarda
+#                          el resumen. Solo la primera vez de cada día.
 param(
-    [string]$Hora = '13:00',
     # Uso interno: la parte que se repite con permisos
     [switch]$SoloEscaneo,
     [string]$Usuario = "$env:USERDOMAIN\$env:USERNAME",
@@ -40,10 +40,17 @@ else {
     $raiz = Split-Path $PSScriptRoot
     $python = "$raiz\.venv\Scripts\pythonw.exe"
     if (-not (Test-Path $python)) { throw "No se encontró $python. Crea antes el entorno, como indica el README" }
+    # Abrir la tapa no es un inicio de sesión: para eso está el desbloqueo.
+    # La espera deja que Windows termine de arrancar.
+    $alIniciar = New-ScheduledTaskTrigger -AtLogOn -User $Usuario
+    $alIniciar.Delay = 'PT2M'
+    $alDesbloquear = New-CimInstance -ClientOnly `
+        -CimClass (Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskSessionStateChangeTrigger) `
+        -Property @{ StateChange = [uint32]8; UserId = $Usuario; Delay = 'PT1M'; Enabled = $true }
     Register-ScheduledTask -TaskName $recolector -Description 'Guarda cada día cuánto ocupa cada carpeta.' `
-        -Action (New-ScheduledTaskAction -Execute $python -Argument '-m headroom recolectar' -WorkingDirectory $raiz) `
-        -Trigger (New-ScheduledTaskTrigger -Daily -At $Hora) `
+        -Action (New-ScheduledTaskAction -Execute $python -Argument '-m headroom recolectar --una-vez-al-dia' -WorkingDirectory $raiz) `
+        -Trigger $alIniciar, $alDesbloquear `
         -Principal (New-ScheduledTaskPrincipal -UserId $Usuario -LogonType Interactive -RunLevel Limited) `
-        -Settings (New-ScheduledTaskSettingsSet @ajustes -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 45)) | Out-Null
-    "Creada: $recolector, todos los días a las $Hora"
+        -Settings (New-ScheduledTaskSettingsSet @ajustes -ExecutionTimeLimit (New-TimeSpan -Minutes 45)) | Out-Null
+    "Creada: $recolector"
 }

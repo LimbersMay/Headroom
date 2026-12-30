@@ -1,12 +1,12 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import PureWindowsPath
 
 import pytest
 
 from headroom.calculos import MINIMO_GUARDADO, resumir
 from headroom.config import Config, Grupo
-from headroom.recolector import recolectar
+from headroom.recolector import hay_escaneo_de_hoy, recolectar
 from headroom.servicios.disco import Espacio
 from headroom.servicios.escaner import ErrorEscaneo, Escaneo, Escaner
 
@@ -58,3 +58,16 @@ def test_si_el_escaneo_falla_no_guarda_nada():
     with pytest.raises(ErrorEscaneo):
         recolectar(Config(), EscanerFalso(None), historial)
     assert not historial.escaneos and not historial.lecturas
+
+
+@pytest.mark.parametrize("ultimo, esperado", [
+    (None, False),
+    (datetime.now().astimezone().replace(hour=0, minute=0, second=0), True),
+    (datetime.now().astimezone().replace(hour=0, minute=0, second=0) - timedelta(seconds=1), False),
+])
+def test_el_escaneo_de_hoy_va_por_dia_local(ultimo, esperado):
+    class Historial:
+        def ultimo_escaneo(self, unidad):
+            return ultimo and ultimo.astimezone(timezone.utc)
+
+    assert hay_escaneo_de_hoy("C:", Historial()) is esperado

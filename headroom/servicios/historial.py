@@ -55,6 +55,11 @@ class Historial:
             db.executemany("INSERT INTO carpeta (escaneo, ruta, asignado) VALUES (?, ?, ?)",
                            [(cursor.lastrowid, ruta, asignado) for ruta, asignado in escaneo.carpetas.items()])
 
+    def ultimo_escaneo(self, unidad: str) -> datetime | None:
+        with self._conectar() as db:
+            fecha = db.execute("SELECT MAX(fecha) FROM escaneo WHERE unidad = ?", (unidad,)).fetchone()[0]
+        return _fecha(fecha) if fecha else None
+
     @contextmanager
     def _conectar(self):
         """Una transacción: se guarda todo o, si algo falla, nada."""
@@ -97,3 +102,7 @@ class Historial:
 def _texto(fecha: datetime) -> str:
     # En UTC y con el mismo formato siempre, el orden alfabético es el cronológico
     return fecha.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _fecha(texto: str) -> datetime:
+    return datetime.fromisoformat(texto)
