@@ -35,13 +35,15 @@ headroom/
     disco.py         Espacio libre y total
     escaner.py       Escaner (interfaz) y EscanerWizTree
     historial.py     Lectura y escritura en SQLite
+    instancia.py     Evita abrir el widget dos veces
     registro.py      Log
   widget/
     ventana.py       La ventana pegada al escritorio (el widget.py actual)
     api.py           Lo que la página puede pedir a Python
     web/             index.html, estilos y script
 scripts/
-  instalar-tareas.ps1  Crea las dos tareas programadas
+  instalar-tareas.ps1   Crea las dos tareas programadas
+  abrir-al-iniciar.ps1  Abre el widget al iniciar sesión
 tests/
 ```
 
@@ -142,6 +144,8 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 
 - Cada minuto lee el espacio libre y el historial, así que un escaneo nuevo aparece solo.
 - Guarda una lectura de espacio libre cada hora.
+- Guarda su posición al soltarlo tras arrastrarlo, no al cerrarse: Windows puede apagarse sin avisar, y sin un monitor sale en otro sitio sin perder el elegido.
+- Se abre con un acceso directo en la carpeta Inicio, que se puede desactivar desde el Administrador de tareas. Si ya está abierto, el segundo se cierra.
 
 | Situación | Qué muestra |
 | --- | --- |
@@ -170,7 +174,7 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 1. **Hecho (2026-12-30). Base:** estructura, configuración, log, pruebas y espacio libre real.
 2. **Hecho (2026-12-30). Historial:** el recolector y la base de datos.
 3. **Hecho (2026-12-30). Pantalla:** elección de carpetas, crecimiento, tendencia y los estados sin datos.
-4. **Inicio con Windows.**
+4. **Hecho (2026-12-30). Inicio con Windows.**
 
 ## Fuera de alcance por ahora
 

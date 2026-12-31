@@ -96,6 +96,13 @@ window.addEventListener("pywebviewready", () => {
   setInterval(actualizar, 60_000);
 });
 
+let inicio;
+window.addEventListener("mousedown", e => inicio = [e.screenX, e.screenY]);
+window.addEventListener("mouseup", e => {
+  if (inicio && (e.screenX !== inicio[0] || e.screenY !== inicio[1])) window.pywebview.api.guardar_posicion();
+  inicio = undefined;
+});
+
 const x = document.querySelector(".cerrar");
 x.addEventListener("mousedown", e => e.stopPropagation());
 x.addEventListener("click", () => window.pywebview?.api.cerrar());

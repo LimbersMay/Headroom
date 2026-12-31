@@ -93,11 +93,13 @@ def abrir(api, archivo_posicion):
         pegar_al_escritorio(hwnd, archivo_posicion)
         threading.Thread(target=mantener_al_fondo, args=(hwnd,), daemon=True).start()
 
-    def al_cerrar():
+    # Al soltarlo y no al cerrar: Windows puede apagarse sin avisar, y si falta un monitor
+    # el widget sale en otro sitio sin que se pierda el elegido.
+    def guardar_posicion():
         r = wintypes.RECT()
         if u32.GetWindowRect(ventana.native.Handle.ToInt64(), ctypes.byref(r)):
             archivo_posicion.write_text(json.dumps([r.left, r.top]))
 
     ventana.events.shown += al_mostrar
-    ventana.events.closing += al_cerrar
+    ventana.expose(guardar_posicion)
     webview.start()

@@ -7,6 +7,7 @@ from headroom.config import CARPETA_DATOS, ConfigInvalida, cargar
 from headroom.recolector import hay_escaneo_de_hoy, recolectar
 from headroom.servicios.escaner import ErrorEscaneo, EscanerWizTree
 from headroom.servicios.historial import Historial
+from headroom.servicios.instancia import es_la_primera
 from headroom.servicios.registro import iniciar_registro
 
 logger = logging.getLogger("headroom")
@@ -46,7 +47,10 @@ def main(argumentos=None):
         config = cargar(CARPETA_DATOS / "config.json")
         historial = Historial(CARPETA_DATOS / "historial.db")
         if modo == "widget":
-            abrir_widget(config, historial)
+            if es_la_primera(CARPETA_DATOS):
+                abrir_widget(config, historial)
+            else:
+                logger.info("El widget ya estaba abierto")
         else:
             hacer_escaneo(config, historial, opciones.una_vez_al_dia)
         return 0

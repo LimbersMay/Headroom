@@ -65,3 +65,13 @@ def test_el_recolector_anota_el_error_sin_abrir_ventanas(app, monkeypatch):
     assert arranque.main(["recolectar"]) == 1
     assert not avisos and not abiertos
     assert "la tarea no existe" in (carpeta / "recolector.log").read_text(encoding="utf-8")
+
+
+def test_no_se_abren_dos_widgets(app):
+    carpeta, avisos, abiertos = app
+
+    assert arranque.main([]) == 0
+    assert arranque.main([]) == 0
+    assert len(abiertos) == 1
+    assert not avisos
+    assert "ya estaba abierto" in (carpeta / "widget.log").read_text(encoding="utf-8")
