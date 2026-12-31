@@ -36,6 +36,7 @@ headroom/
     escaner.py       Escaner (interfaz) y EscanerWizTree
     historial.py     Lectura y escritura en SQLite
     instancia.py     Evita abrir el widget dos veces
+    nexus.py         Lee el resumen de Nexus, si existe
     registro.py      Log
   widget/
     ventana.py       La ventana pegada al escritorio (el widget.py actual)
@@ -154,6 +155,18 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 | Último escaneo de más de 2 días | Los datos, con la fecha destacada |
 | Pocos días de historial | Sin crecimiento ni días para llenarse |
 
+## Avisos de Nexus
+
+Nexus ordena archivos y elimina los que caducan. Al terminar cada ejecución publica `%LOCALAPPDATA%\Nexus\status.json`; su formato está en el README de Nexus. Headroom lo lee cada minuto y nunca lo escribe.
+
+- **Es opcional.** Sin ese archivo, el widget queda como si la función no existiera.
+- **Si no se entiende**, o la `version` es otra, la línea no se muestra y se anota una vez en el log. Es mejor no decir nada que anunciar un borrado equivocado.
+- Los archivos que ya no están en su sitio no salen: se rescataron después de la última ejecución.
+- Dice «desde mañana» porque Nexus solo elimina cuando se ejecuta. Lo atrasado sale como «en la próxima ejecución».
+- El coral marca lo que se borra sin papelera y los errores. El ámbar ya significa «crece».
+- Un clic abre la carpeta que contiene el archivo, nunca el archivo, y solo si la ruta se está mostrando.
+- Los dos programas tienen que ejecutarse con la misma cuenta de Windows, porque `%LOCALAPPDATA%` es distinta en cada una.
+
 ## Qué viene de Nexus
 
 | Se toma | Se cambia |
@@ -176,6 +189,7 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 2. **Hecho (2026-12-30). Historial:** el recolector y la base de datos.
 3. **Hecho (2026-12-30). Pantalla:** elección de carpetas, crecimiento, tendencia y los estados sin datos.
 4. **Hecho (2026-12-30). Inicio con Windows.**
+5. **Hecho (2026-12-30). Avisos de Nexus.**
 
 ## Fuera de alcance por ahora
 

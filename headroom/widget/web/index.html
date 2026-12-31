@@ -33,13 +33,26 @@ body:hover .cerrar{opacity:1}
 .mosaico .pie{color:#93aeab}
 .mosaico .pie .atrasado{color:#ffb547}
 .mosaico .t[data-i]{cursor:pointer}
+/* El ámbar ya significa «crece»; el coral es para lo que no se puede recuperar */
+.mosaico .coral{color:#ff9a86}
+.mosaico .linea{flex:none;border:0;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding:9px 10px;border-radius:5px;background:#172f32;color:inherit;font:inherit;font-size:12.5px;text-align:left}
+.mosaico button.linea{cursor:pointer}
+.mosaico button.linea:hover{filter:brightness(1.25)}
+.mosaico .linea>:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mosaico .linea>:last-child{flex:none;color:#a9c2bf}
 #lista{position:absolute;inset:0;padding:20px;gap:6px;display:flex;flex-direction:column;overflow-y:auto}
 #lista[hidden]{display:none}
 #lista h3{font-size:20px;font-weight:600;margin-bottom:8px}
 #lista button{flex:none;border:0;border-radius:5px;padding:10px;background:#1f4a4c;color:inherit;font:inherit;text-align:left;display:flex;justify-content:space-between;gap:10px;cursor:pointer}
 #lista button:hover{filter:brightness(1.25)}
 #lista button span:first-child{overflow-wrap:anywhere}
-#lista .volver{background:none;color:#93aeab;margin-top:auto}
+#lista .volver{background:#0d1a1c;color:#93aeab;margin-top:auto;margin-bottom:-20px;padding-bottom:26px;border-radius:0;position:sticky;bottom:-20px}
+#lista h3,#lista h4{flex:none}
+#lista h4{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;font-weight:400;color:#93aeab}
+#lista .archivo{padding:7px 10px;font-size:12.5px}
+#lista .archivo span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lista .archivo span:last-child{flex:none}
+#lista small{display:block;font-size:11px}
 #mensaje{position:absolute;left:20px;right:20px;bottom:12px;padding:8px 10px;border-radius:5px;background:#ffb547;color:#231600}
 #mensaje[hidden]{display:none}
 </style>
@@ -90,10 +103,36 @@ function pie({escaneo, atrasado, comparado}) {
   return `<div class="pie"><span class="${atrasado ? "atrasado" : ""}">Carpetas: ${cuando(escaneo)}</span><span>${comparado ? `Cambios en ${comparado} días` : "Aún sin cambios que comparar"}</span></div>`;
 }
 
+// Los archivos pueden ser muy pequeños: en GB saldrían como 0,0
+function tamano(gb) {
+  if (gb === null) return "";
+  if (gb >= .95) return `${n(gb)} GB`;
+  return gb * 1024 >= 1 ? `${n(gb * 1024, 0)} MB` : "&lt;1 MB";
+}
+
+// Nexus solo elimina cuando se ejecuta: por eso «desde mañana» y no «mañana»
+function desde({dias, fecha}) {
+  if (dias === 0) return "En la próxima ejecución";
+  if (dias === 1) return "Desde mañana";
+  return `Desde el ${new Date(`${fecha}T12:00`).toLocaleDateString("es-ES", {day: "numeric", month: "short"})}`;
+}
+
+const errores = ({errores: e, terminado}) => `Nexus tuvo ${e} ${e === 1 ? "error" : "errores"} ${cuando(terminado)}`;
+
+function linea(nexus) {
+  if (!nexus) return "";
+  const [primero] = nexus.grupos;
+  if (nexus.errores) return `<button class="linea" data-nexus><span class="coral">${errores(nexus)}</span><span>Ver ›</span></button>`;
+  if (!primero) return `<div class="linea"><span>${nexus.movidos ? `Nexus ordenó ${nexus.movidos}` : "Nexus: nada que ordenar"}</span><span>${cuando(nexus.terminado)}</span></div>`;
+  const van = primero.archivos.length, sinPapelera = primero.archivos.filter(a => a.definitivo).length;
+  const que = sinPapelera ? `, <span class="coral">${sinPapelera} sin papelera</span>` : van === 1 ? " archivo" : " archivos";
+  return `<button class="linea" data-nexus title="Clic para ver cuáles"><span>${desde(primero)} se ${van === 1 ? "va" : "van"} ${van}${que}</span><span class="num">${tamano(primero.gb)} ›</span></button>`;
+}
+
 function mosaico(estado) {
   const {unidad, total, libre, aviso} = estado;
   return `<div class="top"><div><h2 class="num">${n(libre)}<small>GB</small></h2><div class="sub">libres de ${n(total, 0)} en ${unidad}</div></div>${tendencia(estado)}</div>
-    ${aviso ? `<div class="sub">${aviso}</div>` : mapa(estado) + pie(estado)}`;
+    ${aviso ? `<div class="sub">${aviso}</div>${linea(estado.nexus)}` : mapa(estado) + linea(estado.nexus) + pie(estado)}`;
 }
 
 const vista = document.querySelector("#vista");
@@ -111,9 +150,9 @@ window.addEventListener("pywebviewready", () => {
 
 const lista = document.querySelector("#lista"), mensaje = document.querySelector("#mensaje");
 let temporizador;
-async function abrir(ruta) {
+async function abrir(ruta, accion = "abrir") {
   lista.hidden = true;
-  const error = await window.pywebview.api.abrir(ruta);
+  const error = await window.pywebview.api[accion](ruta);
   if (!error) return;
   mensaje.textContent = error;
   mensaje.hidden = false;
@@ -125,10 +164,20 @@ function elegirRuta({nombre, rutas}) {
   lista.innerHTML = `<h3>${seguro(nombre)}</h3>${rutas.map(boton).join("")}<button class="volver">‹ Volver</button>`;
   lista.hidden = false;
 }
+function verNexus(nexus) {
+  const archivo = a => `<button class="archivo" data-muestra="${seguro(a.ruta)}" title="${seguro(a.nombre)} · Clic para abrir su carpeta"><span>${seguro(a.nombre)}${a.definitivo ? '<small class="coral">se borra sin papelera</small>' : ""}</span><span class="num">${tamano(a.gb)}</span></button>`;
+  const grupo = g => `<h4><span>${desde(g)}</span><span class="num">${tamano(g.gb)}</span></h4>${g.archivos.map(archivo).join("")}`;
+  const fallo = nexus.errores ? `<button class="archivo" data-muestra="${seguro(nexus.registro)}" title="Clic para abrir la carpeta del registro"><span class="coral">${errores(nexus)}</span><span>Registro ›</span></button>` : "";
+  lista.innerHTML = `<h3>${nexus.grupos.length ? "Se van pronto" : "Nexus"}</h3>${fallo}${nexus.grupos.map(grupo).join("")}<button class="volver">‹ Volver</button>`;
+  lista.hidden = false;
+  lista.scrollTop = 0;
+}
 document.addEventListener("click", e => {
   if (arrastrado) return;
   const casilla = e.target.closest("[data-i]"), boton = e.target.closest("#lista button");
-  if (boton) boton.dataset.ruta ? abrir(boton.dataset.ruta) : lista.hidden = true;
+  if (e.target.closest("[data-nexus]")) verNexus(ultimo.nexus);
+  else if (boton?.dataset.muestra) abrir(boton.dataset.muestra, "mostrar");
+  else if (boton) boton.dataset.ruta ? abrir(boton.dataset.ruta) : lista.hidden = true;
   else if (casilla) {
     const carpeta = ultimo.carpetas[casilla.dataset.i];
     carpeta.rutas.length === 1 ? abrir(carpeta.rutas[0].ruta) : elegirRuta(carpeta);

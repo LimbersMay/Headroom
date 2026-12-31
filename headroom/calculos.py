@@ -1,6 +1,6 @@
 """Cálculos sin disco ni ventana: reciben datos y devuelven datos."""
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from itertools import combinations
 from statistics import median
 
@@ -128,6 +128,19 @@ def fecha_para_comparar(fechas: list[datetime]) -> datetime | None:
     semana = timedelta(days=7)
     validas = [fecha for fecha in fechas if timedelta(days=5) <= fechas[-1] - fecha <= timedelta(days=10)]
     return min(validas, key=lambda fecha: abs(fechas[-1] - fecha - semana), default=None)
+
+
+def agrupar_por_dias(por_irse, hoy: date) -> list[tuple[int, list]]:
+    """Lo que se va, por los días que faltan. Lo atrasado se irá en la próxima ejecución, igual que lo de hoy.
+
+    En cada grupo va primero lo que se borra sin papelera, para que no se pierda entre muchos, y luego lo más grande.
+    """
+    grupos = {}
+    for elemento in por_irse:
+        grupos.setdefault(max((elemento.fecha - hoy).days, 0), []).append(elemento)
+    for elementos in grupos.values():
+        elementos.sort(key=lambda elemento: (not elemento.definitivo, -(elemento.tamano or 0)))
+    return sorted(grupos.items())
 
 
 def dias_para_llenarse(lecturas: list[tuple[datetime, int]], libre: int) -> float | None:
