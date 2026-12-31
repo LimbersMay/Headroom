@@ -15,6 +15,7 @@ python -m venv .venv
 ```
 
 - El espacio libre se actualiza cada minuto.
+- Un clic en una carpeta la abre en el Explorador. Si la casilla junta varias, sale una lista para elegir.
 - Se mueve arrastrándolo y recuerda la posición.
 - Se cierra con la × que aparece al pasar el ratón.
 

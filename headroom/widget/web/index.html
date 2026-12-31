@@ -32,10 +32,22 @@ body:hover .cerrar{opacity:1}
 .mosaico .col{min-width:54px}
 .mosaico .pie{color:#93aeab}
 .mosaico .pie .atrasado{color:#ffb547}
+.mosaico .t[data-i]{cursor:pointer}
+#lista{position:absolute;inset:0;padding:20px;gap:6px;display:flex;flex-direction:column;overflow-y:auto}
+#lista[hidden]{display:none}
+#lista h3{font-size:20px;font-weight:600;margin-bottom:8px}
+#lista button{flex:none;border:0;border-radius:5px;padding:10px;background:#1f4a4c;color:inherit;font:inherit;text-align:left;display:flex;justify-content:space-between;gap:10px;cursor:pointer}
+#lista button:hover{filter:brightness(1.25)}
+#lista button span:first-child{overflow-wrap:anywhere}
+#lista .volver{background:none;color:#93aeab;margin-top:auto}
+#mensaje{position:absolute;left:20px;right:20px;bottom:12px;padding:8px 10px;border-radius:5px;background:#ffb547;color:#231600}
+#mensaje[hidden]{display:none}
 </style>
 </head>
 <body oncontextmenu="return false">
 <div class="w mosaico" id="vista"></div>
+<div class="mosaico" id="lista" hidden></div>
+<div class="mosaico" id="mensaje" role="status" hidden></div>
 <button class="cerrar" title="Cerrar el widget" aria-label="Cerrar el widget">×</button>
 <script>
 // Solo dibuja: todos los datos vienen de Python (api.py).
@@ -60,9 +72,10 @@ function tendencia({dias, estable}) {
 
 function mapa({libre, carpetas, otros, comparado}) {
   const t = (c, clase = "") => {
+    const i = carpetas.indexOf(c);
     const nombre = seguro(c.nombre), hayCambio = c.cambio != null;
-    const ayuda = `${nombre}: ${n(c.gb)} GB${hayCambio ? ` · ${cambio(c.cambio)} GB en ${comparado} días` : ""}`;
-    return `<div class="t ${clase || (c.crece ? "crece" : "")}" style="flex:${c.gb} 1 0" title="${ayuda}"><b>${nombre}</b><span class="num">${n(c.gb)}</span>${c.crece ? `<b>${cambio(c.cambio)}</b>` : ""}</div>`;
+    const ayuda = `${nombre}: ${n(c.gb)} GB${hayCambio ? ` · ${cambio(c.cambio)} GB en ${comparado} días` : ""}${i < 0 ? "" : " · Clic para abrir"}`;
+    return `<div class="t ${clase || (c.crece ? "crece" : "")}" ${i < 0 ? "" : `data-i="${i}"`} style="flex:${c.gb} 1 0" title="${ayuda}"><b>${nombre}</b><span class="num">${n(c.gb)}</span>${c.crece ? `<b>${cambio(c.cambio)}</b>` : ""}</div>`;
   };
   const suma = lista => lista.reduce((total, c) => total + c.gb, 0);
   const arriba = carpetas.slice(0, 3), [cuarta, quinta] = carpetas.slice(3);
@@ -84,9 +97,9 @@ function mosaico(estado) {
 }
 
 const vista = document.querySelector("#vista");
-let anterior;
+let anterior, ultimo;
 async function actualizar() {
-  const estado = await window.pywebview.api.estado();
+  const estado = ultimo = await window.pywebview.api.estado();
   const html = estado ? mosaico(estado) : '<div class="sub">No se pudo leer el disco. Se reintenta cada minuto.</div>';
   // Redibujar sin cambios cerraría el texto de ayuda que se esté leyendo
   if (html !== anterior) vista.innerHTML = anterior = html;
@@ -96,10 +109,39 @@ window.addEventListener("pywebviewready", () => {
   setInterval(actualizar, 60_000);
 });
 
-let inicio;
+const lista = document.querySelector("#lista"), mensaje = document.querySelector("#mensaje");
+let temporizador;
+async function abrir(ruta) {
+  lista.hidden = true;
+  const error = await window.pywebview.api.abrir(ruta);
+  if (!error) return;
+  mensaje.textContent = error;
+  mensaje.hidden = false;
+  clearTimeout(temporizador);
+  temporizador = setTimeout(() => mensaje.hidden = true, 5000);
+}
+function elegirRuta({nombre, rutas}) {
+  const boton = ({ruta, gb}) => `<button data-ruta="${seguro(ruta)}"><span>${seguro(ruta.replace(/^.:\\Users\\/i, ""))}</span><span class="num">${n(gb)}</span></button>`;
+  lista.innerHTML = `<h3>${seguro(nombre)}</h3>${rutas.map(boton).join("")}<button class="volver">‹ Volver</button>`;
+  lista.hidden = false;
+}
+document.addEventListener("click", e => {
+  if (arrastrado) return;
+  const casilla = e.target.closest("[data-i]"), boton = e.target.closest("#lista button");
+  if (boton) boton.dataset.ruta ? abrir(boton.dataset.ruta) : lista.hidden = true;
+  else if (casilla) {
+    const carpeta = ultimo.carpetas[casilla.dataset.i];
+    carpeta.rutas.length === 1 ? abrir(carpeta.rutas[0].ruta) : elegirRuta(carpeta);
+  }
+});
+
+let inicio, arrastrado = false;
 window.addEventListener("mousedown", e => inicio = [e.screenX, e.screenY]);
 window.addEventListener("mouseup", e => {
-  if (inicio && (e.screenX !== inicio[0] || e.screenY !== inicio[1])) window.pywebview.api.guardar_posicion();
+  const distancia = inicio ? Math.hypot(e.screenX - inicio[0], e.screenY - inicio[1]) : 0;
+  if (distancia) window.pywebview.api.guardar_posicion();
+  // Tras arrastrar también llega un clic. Un temblor de la mano no cuenta como arrastre
+  arrastrado = distancia > 4;
   inicio = undefined;
 });
 

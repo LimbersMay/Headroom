@@ -1,6 +1,7 @@
 """Lo que la página puede pedir a Python."""
 import logging
 import math
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -13,14 +14,17 @@ from headroom.servicios.disco import leer_espacio
 logger = logging.getLogger("headroom.api")
 
 ENTRE_LECTURAS = timedelta(hours=1)
+PAPELERA = "$recycle.bin"  # Su carpeta en disco enseña archivos con nombres internos
 
 
 class Api:
     # pywebview publica los atributos sin guion bajo: los internos lo llevan.
-    def __init__(self, config, historial, leer=leer_espacio):
+    def __init__(self, config, historial, leer=leer_espacio, abrir=os.startfile):
         self._config = config
         self._historial = historial
         self._leer = leer
+        self._abrir = abrir
+        self._rutas = set()
         self._fallos = set()
 
     def estado(self):
@@ -63,6 +67,7 @@ class Api:
         anteriores = anterior and calculos.agrupar(self._historial.leer_escaneo(unidad, anterior).carpetas, grupos)
         elegidas = calculos.elegir(actuales, anteriores)
         crece = calculos.la_que_mas_crece(elegidas)
+        self._rutas = {ruta for carpeta in elegidas for ruta, _ in carpeta.rutas}
         otros = espacio.total - espacio.libre - sum(carpeta.asignado for carpeta in elegidas)
         return {
             "carpetas": [{
@@ -70,6 +75,7 @@ class Api:
                 "gb": a_gb(carpeta.asignado),
                 "cambio": None if carpeta.cambio is None else a_gb(carpeta.cambio),
                 "crece": carpeta is crece,
+                "rutas": [{"ruta": ruta, "gb": a_gb(propio)} for ruta, propio in carpeta.rutas],
             } for carpeta in elegidas],
             # El espacio es de ahora y las carpetas del escaneo: tras borrar mucho, la resta puede ser negativa
             "otros": a_gb(max(otros, 0)),
@@ -77,6 +83,20 @@ class Api:
             "atrasado": ahora - fechas[-1] > calculos.ATRASO,
             "comparado": anterior and round((fechas[-1] - anterior) / timedelta(days=1)),
         }
+
+    def abrir(self, ruta):
+        """Abre la carpeta en el Explorador. Devuelve el motivo si no se pudo."""
+        # Abrir un archivo lo ejecutaría: solo valen las carpetas que se están mostrando
+        if ruta not in self._rutas:
+            return "Esa carpeta ya no está en la lista."
+        try:
+            self._abrir("shell:RecycleBinFolder" if ruta.casefold().endswith("\\" + PAPELERA) else ruta)
+        except FileNotFoundError:
+            return "La carpeta ya no existe."
+        except OSError as error:
+            logger.error("No se pudo abrir %s: %s", ruta, error)
+            return "Windows no pudo abrir la carpeta."
+        return None
 
     def _anotar_fallo(self, accion, error):
         # Se intenta cada minuto: solo se anota el primer fallo seguido

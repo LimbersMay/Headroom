@@ -59,6 +59,12 @@ def test_rutas_anidadas_en_un_mismo_grupo_no_se_suman_dos_veces():
     assert tamanos(DISCO, [grupo("T", r"C:\Users\ana\Documents\Trabajo", r"C:\Users\ana\Documents\Trabajo\Viejo")])["T"] == 30
 
 
+def test_cada_carpeta_recuerda_las_rutas_que_suma():
+    descargas = next(c for c in agrupar(DISCO, ()).values() if c.nombre == "Descargas")
+    assert descargas.rutas == ((r"C:\Users\ana\Downloads", 40), (r"C:\Users\luis\DOWNLOADS", 5))
+    assert elegir({("carpeta",): descargas}, {})[0].rutas == descargas.rutas
+
+
 def test_un_grupo_puede_ser_un_perfil_entero():
     resultado = tamanos(DISCO, [grupo("Ana", r"C:\Users\ana")])
     assert resultado["Ana"] == 150

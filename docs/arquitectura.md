@@ -144,6 +144,7 @@ Nuestro código nunca corre como administrador. Está en una carpeta que cualqui
 
 - Cada minuto lee el espacio libre y el historial, así que un escaneo nuevo aparece solo.
 - Guarda una lectura de espacio libre cada hora.
+- Un clic abre la carpeta, o una lista si la casilla junta varias. Python solo abre rutas que se están mostrando: abrir un archivo lo ejecutaría.
 - Guarda su posición al soltarlo tras arrastrarlo, no al cerrarse: Windows puede apagarse sin avisar, y sin un monitor sale en otro sitio sin perder el elegido.
 - Se abre con un acceso directo en la carpeta Inicio, que se puede desactivar desde el Administrador de tareas. Si ya está abierto, el segundo se cierra.
 

@@ -45,8 +45,10 @@ def test_con_un_solo_escaneo_no_hay_crecimiento(historial):
     historial.guardar_escaneo(escaneo(AHORA, Juegos=40, Fotos=10))
     estado = pedir(historial)
 
-    assert estado["carpetas"] == [{"nombre": "Juegos", "gb": 40, "cambio": None, "crece": False},
-                                  {"nombre": "Fotos", "gb": 10, "cambio": None, "crece": False}]
+    assert estado["carpetas"] == [{"nombre": "Juegos", "gb": 40, "cambio": None, "crece": False,
+                                   "rutas": [{"ruta": "C:\\Juegos", "gb": 40}]},
+                                  {"nombre": "Fotos", "gb": 10, "cambio": None, "crece": False,
+                                   "rutas": [{"ruta": "C:\\Fotos", "gb": 10}]}]
     assert estado["otros"] == 25
     assert estado["comparado"] is None and not estado["atrasado"]
     assert "aviso" not in estado
@@ -105,3 +107,29 @@ def test_si_el_disco_falla_avisa_una_vez_y_se_recupera(historial, caplog):
         assert api.estado()["total"] == 100
         assert api.estado() is None
         assert len(caplog.records) == 2
+
+
+# --- Abrir carpetas ---
+
+def test_abre_solo_las_carpetas_que_muestra(historial):
+    abiertas = []
+    historial.guardar_escaneo(Escaneo(AHORA, "C:", 0, {"C:\\Juegos": 40 * GB, "C:\\$Recycle.Bin": GB}))
+    api = Api(Config(), historial, lambda _: ESPACIO, abiertas.append)
+
+    assert "lista" in api.abrir("C:\\Juegos")  # Todavía no se ha mostrado nada
+    api.estado()
+    assert api.abrir("C:\\Juegos") is None
+    assert api.abrir("C:\\$Recycle.Bin") is None
+    assert "lista" in api.abrir("C:\\Juegos\\instalar.exe")
+    assert abiertas == ["C:\\Juegos", "shell:RecycleBinFolder"]
+
+
+@pytest.mark.parametrize("error, mensaje", [(FileNotFoundError(), "ya no existe"), (PermissionError(), "no pudo abrir")])
+def test_si_no_se_puede_abrir_dice_por_que(historial, error, mensaje):
+    def abrir(_):
+        raise error
+
+    historial.guardar_escaneo(escaneo(AHORA, Juegos=40))
+    api = Api(Config(), historial, lambda _: ESPACIO, abrir)
+    api.estado()
+    assert mensaje in api.abrir("C:\\Juegos")

@@ -1,5 +1,5 @@
 """Cálculos sin disco ni ventana: reciben datos y devuelven datos."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from itertools import combinations
 from statistics import median
@@ -22,6 +22,7 @@ class Carpeta:
     nombre: str
     asignado: int
     cambio: int | None = None
+    rutas: tuple[tuple[str, int], ...] = ()  # Las que suma, de mayor a menor, con lo que aporta cada una
 
 
 def a_gb(tamano: int) -> float:
@@ -46,6 +47,7 @@ def resumir(carpetas: dict[str, int], rutas_fijas: list[str]) -> tuple[dict[str,
 def agrupar(carpetas: dict[str, int], grupos) -> dict[tuple, Carpeta]:
     """Las carpetas que compiten por un lugar, con una clave que las identifica entre escaneos."""
     tamanos = {ruta.casefold(): asignado for ruta, asignado in carpetas.items()}
+    originales = {ruta.casefold(): ruta for ruta in carpetas}
     de_grupo = {str(ruta).casefold(): grupo.nombre for grupo in grupos for ruta in grupo.rutas}
 
     # Cada ruta que compite, con la clave y el nombre bajo los que suma
@@ -65,11 +67,14 @@ def agrupar(carpetas: dict[str, int], grupos) -> dict[tuple, Carpeta]:
         if superior:
             propios[superior] -= tamanos[ruta]
 
-    resultado = {}
+    juntas = {}
     for ruta, (clave, nombre) in duenas.items():
-        anterior = resultado.get(clave)
-        resultado[clave] = Carpeta(nombre, propios[ruta] + (anterior.asignado if anterior else 0))
-    return resultado
+        juntas.setdefault(clave, (nombre, []))[1].append((originales[ruta], propios[ruta]))
+    return {
+        clave: Carpeta(nombre, sum(propio for _, propio in rutas),
+                       rutas=tuple(sorted(rutas, key=lambda ruta: ruta[1], reverse=True)))
+        for clave, (nombre, rutas) in juntas.items()
+    }
 
 
 def _relativa(partes):
@@ -103,7 +108,7 @@ def elegir(actuales: dict[tuple, Carpeta], anteriores: dict[tuple, Carpeta] | No
         if anteriores is not None:
             # Si no estaba, ocupaba menos de lo que se guarda: contarla desde cero apenas cambia el resultado
             cambio = carpeta.asignado - (anteriores[clave].asignado if clave in anteriores else 0)
-        todas.append(Carpeta(carpeta.nombre, carpeta.asignado, cambio))
+        todas.append(replace(carpeta, cambio=cambio))
     todas.sort(key=lambda carpeta: carpeta.asignado, reverse=True)
 
     elegidas = todas[:MOSTRADAS]
