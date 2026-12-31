@@ -40,7 +40,12 @@ body:hover .cerrar{opacity:1}
 .mosaico button.linea:hover{filter:brightness(1.25)}
 .mosaico .linea>:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mosaico .linea>:last-child{flex:none;color:#a9c2bf}
-#lista{position:absolute;inset:0;padding:20px;gap:6px;display:flex;flex-direction:column;overflow-y:auto}
+/* La barra ocupa 12 px del margen derecho, tenga o no que verse, para que la lista no se mueva */
+#lista{position:absolute;inset:0;padding:20px 8px 20px 20px;gap:6px;display:flex;flex-direction:column;overflow-y:auto;scrollbar-gutter:stable}
+#lista::-webkit-scrollbar{width:12px}
+#lista::-webkit-scrollbar-track{background:none;margin:34px 0 14px}
+#lista::-webkit-scrollbar-thumb{background:#2f6264 content-box;border:4px solid transparent;border-radius:6px;min-height:40px}
+#lista::-webkit-scrollbar-thumb:hover,#lista::-webkit-scrollbar-thumb:active{background-color:#93aeab;border-width:3px}
 #lista[hidden]{display:none}
 #lista h3{font-size:20px;font-weight:600;margin-bottom:8px}
 #lista button{flex:none;border:0;border-radius:5px;padding:10px;background:#1f4a4c;color:inherit;font:inherit;text-align:left;display:flex;justify-content:space-between;gap:10px;cursor:pointer}
