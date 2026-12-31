@@ -20,10 +20,11 @@ def avisar(mensaje):
 
 def abrir_widget(config, historial):
     # Se importa aquí para que el recolector no tenga que cargar la ventana.
+    from headroom.servicios.nexus import leer_nexus
     from headroom.widget import ventana
     from headroom.widget.api import Api
 
-    ventana.abrir(Api(config, historial), CARPETA_DATOS / "posicion.json")
+    ventana.abrir(Api(config, historial, leer_nexus=leer_nexus), CARPETA_DATOS / "posicion.json")
 
 
 def hacer_escaneo(config, historial, una_vez_al_dia):

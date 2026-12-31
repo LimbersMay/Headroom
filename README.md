@@ -16,6 +16,7 @@ python -m venv .venv
 
 - El espacio libre se actualiza cada minuto.
 - Un clic en una carpeta la abre en el Explorador. Si la casilla junta varias, sale una lista para elegir.
+- Con [Nexus](https://github.com/LimbersMay/Nexus) instalado, una línea avisa de los archivos que va a eliminar. Un clic muestra cuáles son, y otro abre la carpeta para rescatarlos.
 - Se mueve arrastrándolo y recuerda la posición.
 - Se cierra con la × que aparece al pasar el ratón.
 
@@ -60,9 +61,9 @@ La posición, el historial, los logs y la configuración están en `%LOCALAPPDAT
 | `headroom/recolector.py` | Un escaneo: pedirlo, resumirlo y guardarlo |
 | `headroom/config.py` | Lee y valida la configuración |
 | `headroom/calculos.py` | Cálculos, sin tocar disco ni ventana |
-| `headroom/servicios/` | Lo externo: disco, WizTree, historial y log |
+| `headroom/servicios/` | Lo externo: disco, WizTree, historial, Nexus y log |
 | `headroom/widget/` | La ventana (pywebview, motor de Edge) y la página que dibuja |
 | `scripts/` | Instalación de las tareas programadas y del arranque automático |
 | `tests/` | Pruebas |
 | `docs/arquitectura.md` | Cómo está pensado y por qué |
-| `docs/design/` | Rondas de diseño: Rainmeter y las tres propuestas en HTML. Se eligió «Mosaico» |
+| `docs/design/` | Rondas de diseño: Rainmeter y las tres propuestas en HTML (se eligió «Mosaico») y los avisos de Nexus (se eligió «Línea») |

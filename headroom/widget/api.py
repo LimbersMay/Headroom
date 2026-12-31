@@ -3,13 +3,14 @@ import logging
 import math
 import os
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import webview
 
 from headroom import calculos
 from headroom.calculos import a_gb
 from headroom.servicios.disco import leer_espacio
+from headroom.servicios.nexus import ErrorNexus
 
 logger = logging.getLogger("headroom.api")
 
@@ -19,12 +20,14 @@ PAPELERA = "$recycle.bin"  # Su carpeta en disco enseña archivos con nombres in
 
 class Api:
     # pywebview publica los atributos sin guion bajo: los internos lo llevan.
-    def __init__(self, config, historial, leer=leer_espacio, abrir=os.startfile):
+    def __init__(self, config, historial, leer=leer_espacio, abrir=os.startfile, leer_nexus=lambda: None):
         self._config = config
         self._historial = historial
         self._leer = leer
         self._abrir = abrir
+        self._leer_nexus = leer_nexus
         self._rutas = set()
+        self._rutas_nexus = set()
         self._fallos = set()
 
     def estado(self):
@@ -37,6 +40,7 @@ class Api:
         self._fallos.discard("leer el espacio")
 
         estado = {"unidad": self._config.unidad, "total": a_gb(espacio.total), "libre": a_gb(espacio.libre)}
+        estado |= self._nexus()
         # Sin historial, el espacio libre se sigue mostrando
         try:
             ahora = datetime.now(timezone.utc)
@@ -84,13 +88,58 @@ class Api:
             "comparado": anterior and round((fechas[-1] - anterior) / timedelta(days=1)),
         }
 
+    def _nexus(self):
+        try:
+            nexus = self._leer_nexus()
+        except ErrorNexus as error:
+            self._anotar_fallo("leer el resumen de Nexus", error)
+            return {}
+        self._fallos.discard("leer el resumen de Nexus")
+        if nexus is None:
+            return {}
+
+        # El resumen es de la última ejecución: lo que se haya rescatado desde entonces ya no se va
+        quedan = [elemento for elemento in nexus.por_irse if os.path.lexists(elemento.ruta)]
+        self._rutas_nexus = {nexus.registro, *(elemento.ruta for elemento in quedan)}
+        hoy = date.today()
+        return {"nexus": {
+            "terminado": nexus.terminado.isoformat(),
+            "movidos": nexus.movidos,
+            "errores": nexus.errores,
+            "registro": nexus.registro,
+            "grupos": [{
+                "dias": dias,
+                "fecha": (hoy + timedelta(days=dias)).isoformat(),
+                "gb": a_gb(sum(elemento.tamano or 0 for elemento in elementos)),
+                "archivos": [{
+                    "nombre": elemento.nombre,
+                    "ruta": elemento.ruta,
+                    "gb": None if elemento.tamano is None else a_gb(elemento.tamano),
+                    "definitivo": elemento.definitivo,
+                } for elemento in elementos],
+            } for dias, elementos in calculos.agrupar_por_dias(quedan, hoy)],
+        }}
+
+    def mostrar(self, ruta):
+        """Abre la carpeta donde está un archivo de Nexus, nunca el archivo. Devuelve el motivo si no se pudo."""
+        if ruta not in self._rutas_nexus:
+            return "Ese archivo ya no está en la lista."
+        carpeta = os.path.dirname(ruta)
+        # La ruta viene de otro programa: si no fuera una carpeta, abrirla podría ejecutarla
+        if not os.path.isdir(carpeta):
+            return "La carpeta ya no existe."
+        return self._abrir_carpeta(carpeta)
+
     def abrir(self, ruta):
         """Abre la carpeta en el Explorador. Devuelve el motivo si no se pudo."""
         # Abrir un archivo lo ejecutaría: solo valen las carpetas que se están mostrando
         if ruta not in self._rutas:
             return "Esa carpeta ya no está en la lista."
+        return self._abrir_carpeta("shell:RecycleBinFolder" if ruta.casefold().endswith("\\" + PAPELERA) else ruta)
+
+    def _abrir_carpeta(self, ruta):
         try:
-            self._abrir("shell:RecycleBinFolder" if ruta.casefold().endswith("\\" + PAPELERA) else ruta)
+            self._abrir(ruta)
         except FileNotFoundError:
             return "La carpeta ya no existe."
         except OSError as error:
@@ -101,7 +150,7 @@ class Api:
     def _anotar_fallo(self, accion, error):
         # Se intenta cada minuto: solo se anota el primer fallo seguido
         if accion not in self._fallos:
-            logger.error("No se pudo %s de %s: %s", accion, self._config.unidad, error)
+            logger.error("No se pudo %s: %s", accion, error)
         self._fallos.add(accion)
 
     def cerrar(self):

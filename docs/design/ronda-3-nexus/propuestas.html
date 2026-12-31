@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Headroom · avisos de Nexus (ronda 3)</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:40px;background:#223 url(../ronda-2-html/fondo.jpg) center/cover fixed;font:13px/1.35 "Segoe UI",sans-serif;user-select:none;cursor:default}
+h1{width:max-content;margin:0 auto 18px;padding:6px 18px;border-radius:99px;background:#000b;color:#fff;font-size:16px;font-weight:600}
+section{display:flex;flex-wrap:wrap;gap:36px;justify-content:center;margin-bottom:44px}
+figure{display:grid;gap:12px;justify-items:center;align-content:start;width:360px}
+figcaption{color:#fff;background:#000b;padding:8px 14px;border-radius:12px;text-align:center}
+figcaption b{display:block;font-size:14px}
+
+/* El widget actual, sin cambios */
+.w{width:360px;height:430px;padding:20px;border-radius:9px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:#0d1a1c;color:#e8f1ef;font-family:Bahnschrift,"Segoe UI",sans-serif;box-shadow:0 18px 50px #0006}
+.num{font-variant-numeric:tabular-nums}
+.pie{font-size:11px;margin-top:auto;padding-top:12px;display:flex;justify-content:space-between;color:#93aeab}
+.top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+h2{font-size:50px;line-height:.86;font-weight:600;letter-spacing:-.02em}
+h2 small{font-size:20px;font-weight:400;margin-left:5px;letter-spacing:0}
+.sub{color:#93aeab;margin-top:9px}
+.dias{text-align:right;color:#93aeab}
+.dias b{display:block;font-size:24px;line-height:1.1;color:#ffb547;font-weight:600}
+.mapa{flex:1;display:flex;flex-direction:column;gap:3px;min-height:0}
+.fila,.col{display:flex;gap:3px;min-width:0;min-height:0}
+.col{flex-direction:column;min-width:54px}
+.t{background:#1f4a4c;border-radius:5px;padding:7px 5px;min-width:0;min-height:0;overflow:hidden;font-size:11.5px;line-height:1.25;position:relative}
+.t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t.otros{background:#172f32;color:#a9c2bf}
+.t.crece{background:#ffb547;color:#231600;min-height:58px}
+.t.libre{background:none;box-shadow:inset 0 0 0 1.5px #e8f1ef;padding:5px 6px;min-height:40px}
+
+/* Lo nuevo. El ámbar ya significa «crece»; el coral queda para lo que no se puede recuperar */
+button{border:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.coral{color:#ff9a86}
+.linea{flex:none;display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:10px;padding:9px 10px;border-radius:5px;background:#172f32;font-size:12.5px}
+.linea:hover,.fila-lista:hover,.chapa:hover{filter:brightness(1.25)}
+.linea>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linea>span:last-child{flex:none;color:#a9c2bf}
+.chapa{position:absolute;left:4px;right:4px;bottom:4px;padding:6px 5px;border-radius:4px;background:#231600;color:#ffe2b3;font-size:11.5px;font-weight:600;text-align:center}
+.pestanas{flex:none;display:flex;gap:4px;margin:-6px 0 14px}
+.pestanas button{padding:6px 12px;border-radius:5px;background:none;color:#93aeab}
+.pestanas .activa{background:#1f4a4c;color:#e8f1ef;font-weight:600}
+h3{font-size:20px;font-weight:600}
+h4{margin:12px 0 5px;font-size:12px;font-weight:400;color:#93aeab;display:flex;justify-content:space-between}
+.fila-lista{width:100%;display:flex;justify-content:space-between;gap:10px;padding:7px 10px;margin-bottom:3px;border-radius:5px;background:#1f4a4c;font-size:12.5px}
+.fila-lista span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fila-lista small{display:block;font-size:11px}
+.volver{margin-top:auto;background:none;color:#93aeab;padding:6px 0}
+</style>
+</head>
+<body>
+<script src="datos.js"></script>
+<script>
+const n = (x, d = 1) => x.toLocaleString("es-ES", {minimumFractionDigits: d, maximumFractionDigits: d});
+const suma = lista => lista.reduce((total, x) => total + x.gb, 0);
+
+// Nexus solo borra al ejecutarse: por eso «desde mañana» y no «mañana»
+function desde(fecha) {
+  const dias = Math.round((new Date(fecha) - new Date(HOY)) / 864e5);
+  if (dias <= 0) return "en la próxima ejecución";
+  if (dias === 1) return "desde mañana";
+  return "desde el " + new Date(fecha + "T12:00").toLocaleDateString("es-ES", {day: "numeric", month: "short"});
+}
+const mayuscula = t => t[0].toUpperCase() + t.slice(1);
+const primeros = x => x.expiring.filter(e => e.removalDate === x.expiring[0].removalDate);
+
+function cabecera() {
+  return `<div class="top"><div><h2 class="num">${n(DISCO.libre)}<small>GB</small></h2><div class="sub">libres de ${DISCO.total} en C:</div></div><div class="dias"><b>${DISCO.dias} días</b>para llenarse</div></div>`;
+}
+function mapa(chapa = "") {
+  const [a, b, c, d, e] = DISCO.carpetas, o = {nombre: "Otros", gb: DISCO.otros}, l = {nombre: "Libre", gb: DISCO.libre};
+  const t = (x, clase = "") => `<div class="t ${clase || (x.cambio ? "crece" : "")}" style="flex:${x.gb} 1 0"><b>${x.nombre}</b><span class="num">${n(x.gb)}</span>${x.cambio ? `<b>+${n(x.cambio)}</b>${chapa}` : ""}</div>`;
+  return `<div class="mapa"><div class="fila" style="flex:${suma([a, b, c])} 1 0">${t(a)}${t(b)}${t(c)}</div>
+    <div class="fila" style="flex:${suma([o, d, l, e])} 1 0">${t(o, "otros")}${t(d)}<div class="col" style="flex:${suma([l, e])} 1 0">${t(l, "libre")}${t(e)}</div></div></div>`;
+}
+const pie = `<div class="pie"><span>Carpetas: hoy 08:40</span><span>Cambios en 7 días</span></div>`;
+
+function linea(x) {
+  if (x.errors) return `<button class="linea"><span class="coral">Nexus tuvo ${x.errors} errores ${x.hora}</span><span>Ver ›</span></button>`;
+  if (!x.expiring.length) return `<div class="linea"><span>Nexus ordenó ${x.moved}</span><span>${x.hora}</span></div>`;
+  const van = primeros(x), sinPapelera = van.filter(e => e.action === "delete").length;
+  return `<button class="linea"><span>${mayuscula(desde(van[0].removalDate))} se ${van.length === 1 ? "va" : "van"} ${van.length}${sinPapelera ? `, <span class="coral">${sinPapelera} sin papelera</span>` : van.length === 1 ? " archivo" : " archivos"}</span><span class="num">${n(suma(van))} GB ›</span></button>`;
+}
+function filas(x, maximo) {
+  const fechas = [...new Set(x.expiring.map(e => e.removalDate))];
+  return fechas.map(f => {
+    const grupo = x.expiring.filter(e => e.removalDate === f);
+    return `<h4><span>${mayuscula(desde(f))}</span><span class="num">${n(suma(grupo))} GB</span></h4>` + grupo.map(e =>
+      `<button class="fila-lista"><span>${e.name}${e.action === "delete" ? '<small class="coral">se borra sin papelera</small>' : ""}</span><span class="num">${n(e.gb)}</span></button>`).join("");
+  }).join("");
+}
+const w = html => `<div class="w">${html}</div>`;
+const pestanas = i => `<div class="pestanas">${["Disco", "Nexus"].map((t, j) => `<button class="${i === j ? "activa" : ""}">${t}</button>`).join("")}</div>`;
+
+const actual = () => w(cabecera() + mapa() + pie);
+const A = x => w(cabecera() + mapa() + linea(x) + pie);
+const B = x => w(cabecera() + mapa(`<button class="chapa">Se van ${primeros(x).length} ›</button>`) + pie);
+const C = i => w(pestanas(i) + (i ? `${filas(NEXUS)}<div class="pie"><span>Nexus ordenó ${NEXUS.moved}</span><span>${NEXUS.hora}</span></div>` : cabecera() + mapa() + pie));
+const lista = x => w(`<h3>Se van pronto</h3>${filas(x)}<button class="volver">‹ Volver</button>`);
+
+const conBorrado = {...NEXUS, expiring: NEXUS.expiring.map((e, i) => i === 1 || i === 2 ? {...e, action: "delete"} : e)};
+const f = (titulo, texto, html) => `<figure>${html}<figcaption><b>${titulo}</b>${texto}</figcaption></figure>`;
+document.body.insertAdjacentHTML("beforeend", `
+<h1>Dónde mostrar los avisos de Nexus · datos de prueba</h1>
+<section>
+  ${f("Hoy", "El widget actual, para comparar", actual())}
+  ${f("A · Línea", "Una línea debajo del mapa. Un clic abre la lista", A(NEXUS))}
+  ${f("B · Chapa", "Un aviso dentro de la carpeta afectada", B(NEXUS))}
+  ${f("C · Pestañas", "El mapa casi igual, y Nexus en otra pestaña", C(0))}
+</section>
+<h1>La lista y los otros casos</h1>
+<section>
+  ${f("Lista (A y B)", "Tapa el mapa hasta volver. Un clic abre la carpeta donde está", lista(NEXUS))}
+  ${f("Pestaña Nexus (C)", "La misma lista, siempre a un clic", C(1))}
+  ${f("A · Algo se borra del todo", "En coral, porque no se podrá recuperar", A(conBorrado))}
+  ${f("A · Hubo errores", "Tiene prioridad sobre lo demás", A({...NEXUS, errors: 2}))}
+  ${f("A · No caduca nada", "Solo dice qué hizo la última vez", A({...NEXUS, expiring: []}))}
+  ${f("Lista con borrado definitivo", "Se marca cada uno", lista(conBorrado))}
+</section>`);
+</script>
+</body>
+</html>
